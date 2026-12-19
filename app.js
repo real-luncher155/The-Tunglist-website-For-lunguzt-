@@ -35,7 +35,7 @@ function writeStorage(key, value) {
   }
 }
 
-let levels = readStorage(STORAGE_KEYS.levels, starterLevels);
+let levels = starterLevels.slice();
 let submissions = [];
 let toastTimer;
 
@@ -55,7 +55,7 @@ const elements = {
   addLevelForm: document.getElementById("add-level-form"),
   levelPosition: document.getElementById("level-position"),
   maxPosition: document.getElementById("max-position"),
-  staffGrid: document.getElementById("staff-grid"),
+  staffGrid: document.getElementById("staff-grid"),\n  addLevelButton: document.getElementById("add-level-button"),
   staffManagerList: document.getElementById("staff-manager-list"),
   staffManagerSearch: document.getElementById("staff-manager-search"),
   toast: document.getElementById("toast"),
@@ -117,12 +117,15 @@ function renderLeaderboard() {
 
   elements.leaderboardBody.innerHTML = visibleLevels.map(function (level) {
     const rankClass = level.position <= 3 ? "rank-" + level.position : "rank-other";
+    const deleteControl = canModerate()
+      ? '<button class="delete-level-button" type="button" data-delete-level="' + escapeHtml(level.id) + '" aria-label="Delete ' + escapeHtml(level.name) + '" title="Delete level">×</button>'
+      : '';
     return '<article class="level-row">' +
       '<div class="rank-cell ' + rankClass + '">#' + level.position + '</div>' +
       '<div class="level-name-wrap"><span class="level-title">' + escapeHtml(level.name) + '</span><span class="level-subtitle">EXTREME DEMON</span></div>' +
       '<span class="table-person creator">' + escapeHtml(level.creator) + '</span>' +
       '<span class="table-person verifier">' + escapeHtml(level.verifier) + '</span>' +
-      '<span class="points">' + escapeHtml(level.points || 0) + '</span></article>';
+      '<span class="points">' + escapeHtml(level.points || 0) + '</span>' + deleteControl + '</article>';
   }).join("");
 }
 
@@ -367,6 +370,28 @@ function refreshUI() {
   renderStaff();
 }
 
+async function loadLevels() {
+  if (!supabaseClient) {
+    levels = starterLevels.slice();
+    refreshUI();
+    return;
+  }
+
+  const result = await supabaseClient
+    .from("list_levels")
+    .select("id, name, creator, verifier, position, points")
+    .order("position", { ascending: true });
+
+  if (result.error) {
+    console.error("Could not load the shared leaderboard:", result.error);
+    showToast("Could not load the shared leaderboard. Please refresh.");
+    return;
+  }
+
+  levels = result.data || [];
+  refreshUI();
+}
+
 function openAddLevelDialog() {
   elements.levelPosition.max = String(levels.length + 1);
   elements.levelPosition.value = String(levels.length + 1);
@@ -374,11 +399,17 @@ function openAddLevelDialog() {
   elements.addLevelDialog.showModal();
 }
 
-function insertLevel(formData) {
+async function insertLevel(formData) {
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    showToast("Only moderators and administrators can add levels.");
+    return false;
+  }
+
   const position = Number(formData.get("position"));
   const name = String(formData.get("levelName") || "").trim();
   const creator = String(formData.get("creator") || "").trim();
   const verifier = String(formData.get("verifier") || "").trim();
+
   if (!name || !creator || !verifier) {
     showToast("Please fill in all level details.");
     return false;
@@ -388,20 +419,41 @@ function insertLevel(formData) {
     return false;
   }
 
-  const newLevel = {
-    id: "level-" + Date.now(),
-    name: name,
-    creator: creator,
-    verifier: verifier,
-    points: Math.max(0, 1000 - (position - 1) * 40)
-  };
+  const result = await supabaseClient.rpc("add_list_level", {
+    p_level_name: name,
+    p_creator: creator,
+    p_verifier: verifier,
+    p_position: position
+  });
 
-  // The array order is the ranking. Inserting at index position - 1
-  // automatically shifts every level below it down by one.
-  levels.splice(position - 1, 0, newLevel);
-  writeStorage(STORAGE_KEYS.levels, levels);
-  refreshUI();
+  if (result.error) {
+    console.error("Could not add level:", result.error);
+    showToast(result.error.message || "Could not add the level.");
+    return false;
+  }
+
+  await loadLevels();
   return true;
+}
+
+async function deleteLevel(levelId) {
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    showToast("Only moderators and administrators can delete levels.");
+    return;
+  }
+  const level = levels.find(function (item) { return item.id === levelId; });
+  if (!level) return;
+  if (!window.confirm('Delete "' + level.name + '" from the leaderboard? This cannot be undone.')) return;
+
+  try {
+    const result = await supabaseClient.rpc("delete_list_level", { p_level_id: levelId });
+    if (result.error) throw result.error;
+    await loadLevels();
+    showToast('"' + level.name + '" was deleted. Lower ranks moved up.');
+  } catch (error) {
+    console.error("Could not delete level:", error);
+    showToast(error.message || "Could not delete this level.");
+  }
 }
 
 function reviewSubmission(submissionId, status) {
@@ -430,17 +482,17 @@ document.querySelectorAll("[data-view]").forEach(function (button) {
 });
 elements.search.addEventListener("input", renderLeaderboard);
 elements.filter.addEventListener("change", renderLeaderboard);
-document.getElementById("add-level-button").addEventListener("click", openAddLevelDialog);
+document.getElementById("add-level-button").addEventListener("click", openAddLevelDialog);\nelements.leaderboardBody.addEventListener("click", function (event) {\n  const button = event.target.closest("[data-delete-level]");\n  if (button) deleteLevel(button.dataset.deleteLevel);\n});
 document.getElementById("close-dialog").addEventListener("click", function () { elements.addLevelDialog.close(); });
 document.getElementById("cancel-add-level").addEventListener("click", function () { elements.addLevelDialog.close(); });
 
 elements.addLevelForm.addEventListener("submit", function (event) {
   event.preventDefault();
   const formData = new FormData(elements.addLevelForm);
-  if (!insertLevel(formData)) return;
+  const submitButton = elements.addLevelForm.querySelector('button[type="submit"]');\n  submitButton.disabled = true;\n  const inserted = await insertLevel(formData);\n  submitButton.disabled = false;\n  if (!inserted) return;
   elements.addLevelForm.reset();
   elements.addLevelDialog.close();
-  showToast("Level inserted. All lower ranks have shifted down.");
+  showToast("Level added to the shared leaderboard. Lower ranks moved down.");
 });
 
 elements.submissionForm.addEventListener("submit", async function (event) {
