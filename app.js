@@ -407,6 +407,7 @@ async function loadSelectedProfileRuns(userId) {
   if (!supabaseClient) return;
   const requestNumber = ++selectedProfileRunsRequest;
   selectedProfileRunsUserId = userId;
+  selectedProfileRuns = [];
   selectedProfileRunsLoading = true;
   selectedProfileRunsError = null;
 
