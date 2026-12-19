@@ -1,10 +1,13 @@
--- The Tunglist: initial account and profile schema
--- Run this in Supabase Dashboard -> SQL Editor.
--- This creates account profiles only. Level and run-submission tables are a later milestone.
+-- The Tunglist: initial account and profile schema.
+-- This migration creates public player profiles with database-enforced roles.
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
-  username text not null unique
+  username text not null
+    check (username = lower(username))
     check (username ~ '^[a-z0-9_]{3,24}$'),
   display_name text not null default '',
   role text not null default 'player'
@@ -18,7 +21,8 @@ create unique index if not exists profiles_username_lower_unique
 
 alter table public.profiles enable row level security;
 
--- Remove broad default access, then grant only the operations the app needs.
+-- API access is deliberately granted explicitly because automatic API grants
+-- for newly created tables were turned off in this project's setup.
 revoke all on table public.profiles from anon, authenticated;
 grant select on table public.profiles to anon, authenticated;
 grant update (username, display_name) on table public.profiles to authenticated;
@@ -38,8 +42,10 @@ create policy "Users can update their own profile"
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
 
--- Create a profile automatically whenever Supabase Auth creates an account.
-create or replace function public.handle_new_user()
+-- The profile creation trigger runs with its owner's privileges, but the
+-- trigger function lives outside the exposed public schema and isn't executable
+-- as a normal API function by anon/authenticated users.
+create or replace function private.handle_new_user()
 returns trigger
 language plpgsql
 security definer
@@ -61,29 +67,28 @@ begin
   );
 
   insert into public.profiles (id, username, display_name, role)
-  values (new.id, new_username, new_display_name, 'player')
-  on conflict (id) do nothing;
+  values (new.id, new_username, new_display_name, 'player');
 
   return new;
 end;
 $$;
 
-revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function private.handle_new_user() from public, anon, authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute procedure public.handle_new_user();
+  for each row execute procedure private.handle_new_user();
 
--- Keep the role field immutable through normal profile updates.
-create or replace function public.protect_profile_role()
+-- Protect the role column in addition to the column-level UPDATE grant.
+-- The Supabase project owner can still promote staff from the SQL Editor,
+-- where there is no end-user auth.uid() context.
+create or replace function private.protect_profile_role()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  -- Normal signed-in users cannot alter roles. SQL Editor / trusted
-  -- administrative operations have no end-user auth.uid() and can promote staff.
   if auth.uid() is not null and new.role is distinct from old.role then
     raise exception 'Profile roles can only be changed by a database administrator.'
       using errcode = '42501';
@@ -94,11 +99,12 @@ begin
 end;
 $$;
 
+revoke all on function private.protect_profile_role() from public, anon, authenticated;
+
 drop trigger if exists protect_profile_role_trigger on public.profiles;
 create trigger protect_profile_role_trigger
   before update on public.profiles
-  for each row execute procedure public.protect_profile_role();
+  for each row execute procedure private.protect_profile_role();
 
--- Assign the first admin manually after creating that account:
+-- After creating your first user, promote your account from the SQL Editor:
 -- update public.profiles set role = 'admin' where username = 'your_username';
--- Run that statement in the Supabase SQL Editor as the project owner.

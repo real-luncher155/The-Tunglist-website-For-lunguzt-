@@ -1,6 +1,3 @@
-# Local Supabase project credentials/configuration
-supabase-config.js
-
 # Operating system / editor files
 .DS_Store
 Thumbs.db
