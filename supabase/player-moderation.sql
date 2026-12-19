@@ -1,0 +1,265 @@
+-- The Tunglist: moderation tools and account restrictions.
+-- Apply after schema.sql, run-submissions.sql, shared-leaderboard.sql,
+-- player-stats.sql and public-player-runs.sql.
+
+-- Staff-assigned public names can be locked to prevent an immediate revert.
+alter table public.profiles
+  add column if not exists name_locked boolean not null default false;
+
+-- One active ban or timeout per player. History of run decisions remains in
+-- run_submissions; this table stores the current account restriction only.
+create table if not exists public.player_sanctions (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  sanction_type text not null check (sanction_type in ('ban', 'timeout')),
+  reason text not null check (length(btrim(reason)) between 1 and 500),
+  expires_at timestamptz,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  constraint player_sanctions_expiry_check check (
+    (sanction_type = 'ban' and expires_at is null)
+    or (sanction_type = 'timeout' and expires_at is not null)
+  )
+);
+
+alter table public.player_sanctions enable row level security;
+revoke all on table public.player_sanctions from public, anon, authenticated;
+grant select on table public.player_sanctions to authenticated;
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.current_user_is_banned()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.player_sanctions restriction
+    where restriction.user_id = (select auth.uid())
+      and restriction.sanction_type = 'ban'
+  );
+$$;
+
+revoke all on function private.current_user_is_banned() from public, anon, authenticated;
+grant execute on function private.current_user_is_banned() to authenticated;
+
+drop policy if exists "Players and staff can read player sanctions" on public.player_sanctions;
+create policy "Players and staff can read player sanctions"
+  on public.player_sanctions
+  for select
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    or (
+      not private.current_user_is_banned()
+      and exists (
+        select 1 from public.profiles actor
+        where actor.id = (select auth.uid())
+          and actor.role in ('admin', 'moderator')
+      )
+    )
+  );
+
+-- Keep the existing owner-only profile editing, but prevent a banned account
+-- from changing any editable profile field.
+drop policy if exists "Users can update their own profile" on public.profiles;
+create policy "Users can update their own profile"
+  on public.profiles
+  for update
+  to authenticated
+  using (
+    id = (select auth.uid())
+    and not private.current_user_is_banned()
+  )
+  with check (
+    id = (select auth.uid())
+    and not private.current_user_is_banned()
+  );
+
+-- Extend the existing guard: users cannot change staff-managed names after
+-- a moderator/admin has locked them. Service-role Edge Function changes are
+-- performed without an end-user auth.uid(), so staff can still update names.
+create or replace function private.protect_profile_role()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and new.role is distinct from old.role then
+    raise exception 'Profile roles can only be changed by a database administrator.'
+      using errcode = '42501';
+  end if;
+
+  if auth.uid() is not null
+    and old.name_locked
+    and (
+      new.username is distinct from old.username
+      or new.display_name is distinct from old.display_name
+    )
+  then
+    raise exception 'Your public name was set by Tunglist staff and cannot be changed.'
+      using errcode = '42501';
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+revoke all on function private.protect_profile_role() from public, anon, authenticated;
+
+-- Ban checks apply to private submission reads and moderation actions. Timeouts
+-- block new run submissions but do not prevent normal browsing.
+drop policy if exists "Players and moderators can read run submissions" on public.run_submissions;
+create policy "Players and moderators can read run submissions"
+  on public.run_submissions
+  for select
+  to authenticated
+  using (
+    not private.current_user_is_banned()
+    and (
+      user_id = (select auth.uid())
+      or exists (
+        select 1 from public.profiles reviewer
+        where reviewer.id = (select auth.uid())
+          and reviewer.role in ('admin', 'moderator')
+      )
+    )
+  );
+
+drop policy if exists "Players can submit their own runs" on public.run_submissions;
+create policy "Players can submit their own runs"
+  on public.run_submissions
+  for insert
+  to authenticated
+  with check (
+    user_id = (select auth.uid())
+    and not private.current_user_is_banned()
+    and not exists (
+      select 1 from public.player_sanctions restriction
+      where restriction.user_id = (select auth.uid())
+        and (
+          restriction.sanction_type = 'ban'
+          or (restriction.sanction_type = 'timeout' and restriction.expires_at > now())
+        )
+    )
+    and status = 'pending'
+    and reviewed_by is null
+    and reviewed_at is null
+    and review_note is null
+  );
+
+-- Pending runs can be accepted/rejected. Previously accepted runs can also be
+-- rejected later if cheating or other invalid evidence is discovered. Rejected
+-- runs cannot be reopened from the client.
+drop policy if exists "Moderators can decide pending submissions" on public.run_submissions;
+create policy "Moderators can decide pending submissions"
+  on public.run_submissions
+  for update
+  to authenticated
+  using (
+    status in ('pending', 'accepted')
+    and not private.current_user_is_banned()
+    and exists (
+      select 1 from public.profiles reviewer
+      where reviewer.id = (select auth.uid())
+        and reviewer.role in ('admin', 'moderator')
+    )
+  )
+  with check (
+    status in ('accepted', 'rejected')
+    and reviewed_by = (select auth.uid())
+    and reviewed_at is not null
+    and not private.current_user_is_banned()
+    and exists (
+      select 1 from public.profiles reviewer
+      where reviewer.id = (select auth.uid())
+        and reviewer.role in ('admin', 'moderator')
+    )
+  );
+
+-- Refresh the reviewer identity/time for both first decisions and later
+-- reversals from accepted to rejected.
+create or replace function private.stamp_run_submission_review()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.status is distinct from new.status
+    and old.status in ('pending', 'accepted')
+    and new.status in ('accepted', 'rejected')
+  then
+    new.reviewed_by := auth.uid();
+    new.reviewed_at := transaction_timestamp();
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.stamp_run_submission_review() from public, anon, authenticated;
+
+drop trigger if exists stamp_run_submission_review_trigger on public.run_submissions;
+create trigger stamp_run_submission_review_trigger
+  before update of status on public.run_submissions
+  for each row
+  when (old.status is distinct from new.status)
+  execute function private.stamp_run_submission_review();
+
+-- Prevent banned staff accounts from editing the shared list through direct
+-- table access or the existing SECURITY INVOKER level-management RPCs.
+drop policy if exists "Staff can insert leaderboard levels" on public.list_levels;
+create policy "Staff can insert leaderboard levels"
+  on public.list_levels
+  for insert
+  to authenticated
+  with check (
+    created_by = (select auth.uid())
+    and not private.current_user_is_banned()
+    and exists (
+      select 1 from public.profiles actor
+      where actor.id = (select auth.uid())
+        and actor.role in ('admin', 'moderator')
+    )
+  );
+
+drop policy if exists "Staff can reorder leaderboard levels" on public.list_levels;
+create policy "Staff can reorder leaderboard levels"
+  on public.list_levels
+  for update
+  to authenticated
+  using (
+    not private.current_user_is_banned()
+    and exists (
+      select 1 from public.profiles actor
+      where actor.id = (select auth.uid())
+        and actor.role in ('admin', 'moderator')
+    )
+  )
+  with check (
+    not private.current_user_is_banned()
+    and exists (
+      select 1 from public.profiles actor
+      where actor.id = (select auth.uid())
+        and actor.role in ('admin', 'moderator')
+    )
+  );
+
+drop policy if exists "Staff can delete leaderboard levels" on public.list_levels;
+create policy "Staff can delete leaderboard levels"
+  on public.list_levels
+  for delete
+  to authenticated
+  using (
+    not private.current_user_is_banned()
+    and exists (
+      select 1 from public.profiles actor
+      where actor.id = (select auth.uid())
+        and actor.role in ('admin', 'moderator')
+    )
+  );
+
+comment on table public.player_sanctions is
+  'Current site ban or temporary run-submission timeout for a player; managed only by the protected manage-player Edge Function.';
