@@ -123,3 +123,20 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
 .status-accepted{background:rgba(119,230,178,.09);color:var(--success)}
 .status-rejected{background:rgba(255,107,133,.09);color:var(--danger)}
 @media(max-width:520px){.my-run-row{flex-direction:column}.run-status{align-self:flex-start}}
+
+/* Admin staff management */
+.staff-manager-notice{margin:0 0 18px;padding:16px 18px;border:1px solid rgba(215,255,84,.18);background:rgba(215,255,84,.045)}
+.staff-manager-notice b{font-size:11px;color:var(--acid)}
+.staff-manager-notice p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
+.staff-manager-search{max-width:520px;margin-bottom:14px}
+.staff-manager-list{display:flex;flex-direction:column;gap:8px}
+.staff-manager-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 16px;border:1px solid var(--line);background:var(--panel)}
+.staff-manager-person{display:flex;align-items:center;gap:12px;min-width:0}
+.staff-manager-person>div:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.staff-manager-person b{font-size:11px;overflow-wrap:anywhere}
+.staff-manager-person span{font:8px var(--mono);color:var(--muted-2);overflow-wrap:anywhere}
+.staff-role-control{width:150px;flex:0 0 auto}
+.staff-role-select{width:100%;padding:9px 10px;font-size:10px}
+.staff-role-select:disabled{opacity:.55}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:520px){.staff-manager-row{align-items:flex-start;flex-direction:column}.staff-role-control{width:100%}}
