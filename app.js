@@ -486,7 +486,7 @@ document.getElementById("add-level-button").addEventListener("click", openAddLev
 document.getElementById("close-dialog").addEventListener("click", function () { elements.addLevelDialog.close(); });
 document.getElementById("cancel-add-level").addEventListener("click", function () { elements.addLevelDialog.close(); });
 
-elements.addLevelForm.addEventListener("submit", function (event) {
+elements.addLevelForm.addEventListener("submit", async function (event) {
   event.preventDefault();
   const formData = new FormData(elements.addLevelForm);
   const submitButton = elements.addLevelForm.querySelector('button[type="submit"]');\n  submitButton.disabled = true;\n  const inserted = await insertLevel(formData);\n  submitButton.disabled = false;\n  if (!inserted) return;
