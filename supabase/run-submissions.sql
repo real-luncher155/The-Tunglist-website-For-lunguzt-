@@ -66,12 +66,6 @@ for each row when (old.status is distinct from new.status) execute function priv
 comment on table public.run_submissions is 'Player run proofs submitted for Tunglist moderator review. Access is enforced by RLS.';
 
 
--- Public profile history is exposed through a narrow view, not the source table.
--- The view contains no notes or moderator review metadata.
-create or replace view public.public_player_runs as
-select user_id, level_name, video_url, status, created_at
-from public.run_submissions
-where status in ('pending', 'accepted');
-
-revoke all on table public.public_player_runs from public, anon, authenticated;
-grant select on table public.public_player_runs to anon, authenticated;
+-- Public profile history is mirrored into a separate table containing only
+-- display fields. Private notes and moderation metadata remain on run_submissions.
+-- Apply supabase/public-player-runs.sql after this base schema.
