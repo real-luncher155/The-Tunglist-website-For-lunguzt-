@@ -150,3 +150,14 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
 
 .table-head{grid-template-columns:63px minmax(150px,1.6fr) minmax(90px,1fr) minmax(90px,1fr) 62px 26px}
 @media(max-width:760px){.table-head{grid-template-columns:42px minmax(110px,1.4fr) minmax(65px,1fr) minmax(65px,1fr) 45px 23px}}
+
+/* Geometry Dash level IDs */
+.table-head,.level-row{grid-template-columns:58px minmax(135px,1.4fr) minmax(85px,.75fr) minmax(90px,1fr) minmax(90px,1fr) 58px 26px;gap:10px}
+.level-id{color:#c3b4ff;font:9px var(--mono);letter-spacing:.01em;overflow-wrap:anywhere}
+@media(max-width:1000px){.table-head,.level-row{grid-template-columns:48px minmax(120px,1.35fr) minmax(75px,.8fr) minmax(72px,1fr) minmax(72px,1fr) 48px 23px;gap:7px;padding-left:9px;padding-right:9px}}
+@media(max-width:520px){
+  .table-head,.level-row{grid-template-columns:32px minmax(85px,1fr) 62px 38px 22px;gap:5px;padding-left:8px;padding-right:8px}
+  .table-head span:nth-child(4),.table-head span:nth-child(5),.level-row .table-person.creator,.level-row .table-person.verifier{display:none}
+  .level-id{font-size:8px}
+  .level-row{min-height:62px}
+}
