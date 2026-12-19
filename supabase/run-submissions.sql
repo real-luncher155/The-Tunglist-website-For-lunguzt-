@@ -30,29 +30,37 @@ grant update (status, review_note) on public.run_submissions to authenticated;
 
 drop policy if exists "Players and moderators can read run submissions" on public.run_submissions;
 create policy "Players and moderators can read run submissions" on public.run_submissions for select to authenticated using (
-  user_id = (select auth.uid()) or exists (
-    select 1 from public.profiles reviewer where reviewer.id = (select auth.uid()) and reviewer.role in ('admin', 'moderator')
+  not private.current_user_is_banned() and (
+    user_id = (select auth.uid()) or exists (
+      select 1 from public.profiles reviewer where reviewer.id = (select auth.uid()) and reviewer.role in ('admin', 'moderator')
+    )
   )
 );
 
 drop policy if exists "Players can submit their own runs" on public.run_submissions;
 create policy "Players can submit their own runs" on public.run_submissions for insert to authenticated with check (
-  user_id = (select auth.uid()) and status = 'pending' and reviewed_by is null and reviewed_at is null and review_note is null
+  user_id = (select auth.uid()) and not private.current_user_is_banned()
+  and not exists (
+    select 1 from public.player_sanctions restriction
+    where restriction.user_id = (select auth.uid())
+      and (restriction.sanction_type = 'ban' or (restriction.sanction_type = 'timeout' and restriction.expires_at > now()))
+  )
+  and status = 'pending' and reviewed_by is null and reviewed_at is null and review_note is null
 );
 
 drop policy if exists "Moderators can decide pending submissions" on public.run_submissions;
 create policy "Moderators can decide pending submissions" on public.run_submissions for update to authenticated
-using (status = 'pending' and exists (
+using (status in ('pending', 'accepted') and not private.current_user_is_banned() and exists (
   select 1 from public.profiles reviewer where reviewer.id = (select auth.uid()) and reviewer.role in ('admin', 'moderator')
 ))
-with check (status in ('accepted', 'rejected') and reviewed_by = (select auth.uid()) and reviewed_at is not null and exists (
+with check (status in ('accepted', 'rejected') and reviewed_by = (select auth.uid()) and reviewed_at is not null and not private.current_user_is_banned() and exists (
   select 1 from public.profiles reviewer where reviewer.id = (select auth.uid()) and reviewer.role in ('admin', 'moderator')
 ));
 
 create or replace function private.stamp_run_submission_review()
 returns trigger language plpgsql set search_path = '' as $$
 begin
-  if old.status = 'pending' and new.status in ('accepted', 'rejected') then
+  if old.status is distinct from new.status and old.status in ('pending', 'accepted') and new.status in ('accepted', 'rejected') then
     new.reviewed_by := auth.uid();
     new.reviewed_at := transaction_timestamp();
   end if;
