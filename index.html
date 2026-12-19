@@ -25,6 +25,7 @@
       <button class="nav-link is-active" data-view="leaderboard">Leaderboard</button>
       <button class="nav-link" data-view="submit">Submit a run</button>
       <button class="nav-link" data-view="staff">Staff</button>
+      <button class="nav-link" data-view="stats">Player stats</button>
       <button class="nav-link" data-view="moderation" data-staff-only hidden>Moderation <span class="nav-count" id="nav-pending-count">0</span></button>
       <button class="nav-link" data-view="staff-management" data-admin-only hidden>Staff management</button>
     </nav>
@@ -133,6 +134,30 @@
       <div class="staff-intro"><div class="staff-emblem">T</div><div><b>A community effort.</b><p>List decisions, run reviews and community support are handled by the team.</p></div></div>
       <div class="staff-grid" id="staff-grid"></div>
       <p class="list-footnote staff-footnote">Staff profiles are loaded from the Tunglist database.</p>
+    </section>
+    <section class="view-panel" id="view-stats">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> COMMUNITY COMPETITION</div>
+          <h2>Player stats<span class="heading-dot">.</span></h2>
+          <p class="section-description">See who's earning the most points across the Tunglist.</p>
+        </div>
+      </div>
+      <div class="stats-overview">
+        <div class="stats-overview-card"><span>REGISTERED PLAYERS</span><b id="stats-player-count">0</b></div>
+        <div class="stats-overview-card"><span>ACCEPTED COMPLETIONS</span><b id="stats-completion-count">0</b></div>
+      </div>
+      <div class="player-stats-layout">
+        <section class="player-stats-board">
+          <div class="player-stats-board-head"><div><h3>Rankings</h3><p>Sorted by list points.</p></div></div>
+          <label class="search-box player-stats-search"><span aria-hidden="true">⌕</span><input id="stats-search" type="search" placeholder="Find a player…" autocomplete="off"></label>
+          <div id="player-stats-list" class="player-stats-list"><div class="empty-state">Loading player statistics…</div></div>
+        </section>
+        <aside class="player-stats-detail" id="player-stats-detail">
+          <div class="empty-state">Select a player to view their statistics.</div>
+        </aside>
+      </div>
+      <p class="list-footnote">Only accepted runs count. Each level awards its current leaderboard points once per player.</p>
     </section>
     <section class="view-panel" id="view-staff-management">
       <div class="section-heading">
