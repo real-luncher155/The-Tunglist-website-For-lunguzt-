@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -23,10 +25,11 @@
       <button class="nav-link is-active" data-view="leaderboard">Leaderboard</button>
       <button class="nav-link" data-view="submit">Submit a run</button>
       <button class="nav-link" data-view="staff">Staff</button>
-      <button class="nav-link" data-view="moderation">Moderation <span class="nav-count" id="nav-pending-count">0</span></button>
+      <button class="nav-link" data-view="moderation" data-staff-only hidden>Moderation <span class="nav-count" id="nav-pending-count">0</span></button>
     </nav>
     <div class="header-right">
       <span class="online-indicator"><i></i> COMMUNITY LIST</span>
+      <button class="account-button" id="account-button" type="button">Sign in</button>
       <button class="header-submit" data-view="submit">Submit run <span>↗</span></button>
     </div>
     <button class="mobile-menu" id="mobile-menu" aria-label="Toggle navigation" aria-expanded="false">☰</button>
@@ -63,7 +66,7 @@
     <section class="view-panel is-active" id="view-leaderboard">
       <div class="section-heading">
         <div><div class="eyebrow"><span class="eyebrow-line"></span> THE RANKINGS</div><h2>Leaderboard<span class="heading-dot">.</span></h2><p class="section-description">The hardest levels currently recognised by the Tunglist community.</p></div>
-        <div class="list-tools"><button class="secondary-button" id="add-level-button"><span class="button-plus">＋</span> Add a level</button></div>
+        <div class="list-tools"><button class="secondary-button" id="add-level-button" data-staff-only hidden><span class="button-plus">＋</span> Add a level</button></div>
       </div>
       <div class="leaderboard-layout">
         <div class="leaderboard-main">
@@ -119,7 +122,7 @@
 
     <section class="view-panel" id="view-moderation">
       <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> STAFF WORKSPACE</div><h2>Run reviews<span class="heading-dot">.</span></h2><p class="section-description">Review player submissions and record a decision.</p></div><div class="review-total"><span id="pending-count">0</span><small>PENDING</small></div></div>
-      <div class="prototype-warning"><span>⚠</span><p><b>Prototype moderation panel.</b> There is no login or permission checking yet. Anyone who opens this demo can review submissions. We'll secure this with Supabase roles before launch.</p></div>
+      <div class="prototype-warning"><span>⚠</span><p><b>Moderation data is still a prototype.</b> Supabase accounts now control who can see this panel, but run reviews and list edits are still stored locally in this browser. We must connect those actions to protected database tables before using this for real submissions.</p></div>
       <div class="moderation-list" id="moderation-list"></div>
     </section>
 
@@ -130,6 +133,42 @@
       <p class="list-footnote staff-footnote">These are example profiles for the first UI prototype. Staff management will be connected to the database later.</p>
     </section>
   </main>
+
+    <section class="view-panel" id="view-account">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> YOUR TUNGLIST ACCOUNT</div>
+          <h2>Account settings<span class="heading-dot">.</span></h2>
+          <p class="section-description">Manage your public player profile and account details.</p>
+        </div>
+      </div>
+      <div class="account-layout">
+        <div class="content-card account-summary">
+          <div class="account-avatar" id="account-avatar">T</div>
+          <div>
+            <h3 id="account-display-heading">Your account</h3>
+            <p id="account-username-heading">@username</p>
+            <span class="role-badge" id="account-role-badge">PLAYER</span>
+          </div>
+        </div>
+        <form class="content-card account-profile-form" id="account-profile-form">
+          <div class="form-card-heading"><span class="step-number">02</span><div><h3>Public profile</h3><p>This information can appear on the Tunglist.</p></div></div>
+          <label class="field-label" for="profile-username">USERNAME</label>
+          <input class="text-input" id="profile-username" name="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" required>
+          <p class="field-hint">3–24 characters. Letters, numbers and underscores only.</p>
+          <label class="field-label" for="profile-display-name">DISPLAY NAME</label>
+          <input class="text-input" id="profile-display-name" name="displayName" maxlength="40" placeholder="How should we display your name?">
+          <label class="field-label">EMAIL ADDRESS</label>
+          <div class="account-readonly" id="account-email">Not signed in</div>
+          <button class="primary-button form-submit" type="submit">Save profile <span>↗</span></button>
+          <p class="form-disclaimer">Your role is managed by Tunglist administrators and cannot be changed here.</p>
+        </form>
+        <div class="content-card account-security">
+          <div><h3>Account security</h3><p>You're signed in through Supabase Authentication.</p></div>
+          <button class="secondary-button" id="sign-out-button" type="button">Sign out <span>↗</span></button>
+        </div>
+      </div>
+    </section>
 
   <footer class="site-footer">
     <a class="footer-brand" href="#" data-view="leaderboard">THE<span>TUNG</span>LIST</a>
@@ -149,6 +188,37 @@
       <p class="form-disclaimer">This is a local demo tool, not a secure moderator-only action.</p>
     </form>
   </dialog>
+
+  <dialog class="modal auth-modal" id="auth-dialog">
+    <div class="modal-card">
+      <div class="modal-heading">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span> JOIN THE COMMUNITY</div><h2 id="auth-title">Welcome back<span class="heading-dot">.</span></h2></div>
+        <button type="button" class="modal-close" id="close-auth-dialog" aria-label="Close dialog">×</button>
+      </div>
+      <div class="auth-tabs" role="group" aria-label="Account action">
+        <button type="button" class="auth-tab is-active" data-auth-mode="signin">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-mode="signup">Create account</button>
+      </div>
+      <div class="auth-setup-notice" id="auth-setup-notice" hidden>
+        <b>Supabase isn't connected yet.</b>
+        <p>Copy <code>supabase-config.example.js</code> to <code>supabase-config.js</code>, then add your Supabase project URL and publishable key. See the README for setup steps.</p>
+      </div>
+      <form id="auth-form">
+        <div id="auth-username-wrap" hidden>
+          <label class="field-label" for="auth-username">GEOMETRY DASH USERNAME</label>
+          <input class="text-input" id="auth-username" name="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocomplete="username" placeholder="e.g. Player123">
+        </div>
+        <label class="field-label" for="auth-email">EMAIL ADDRESS</label>
+        <input class="text-input" id="auth-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <label class="field-label" for="auth-password">PASSWORD</label>
+        <input class="text-input" id="auth-password" name="password" type="password" minlength="8" autocomplete="current-password" placeholder="At least 8 characters" required>
+        <p class="auth-message" id="auth-message" role="status" aria-live="polite"></p>
+        <button class="primary-button form-submit" id="auth-submit" type="submit">Sign in <span>↗</span></button>
+      </form>
+      <p class="form-disclaimer">Never share your password with Tunglist staff. Authentication is handled by Supabase.</p>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

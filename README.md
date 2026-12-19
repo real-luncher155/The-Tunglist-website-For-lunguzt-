@@ -2,35 +2,43 @@
 
 A Geometry Dash extreme demon list website.
 
-## Current milestone: frontend prototype
+## Current milestone
 
-This first version is a static HTML/CSS/JavaScript prototype. It includes:
+The static HTML/CSS/JavaScript frontend includes a responsive leaderboard, level insertion prototype, run-submission prototype, moderation preview and staff directory.
 
-- A responsive leaderboard with search and Top 10 / Top 25 filters.
-- A level insertion form. The level array order is the ranking, so inserting at position n automatically moves every existing level at n and below down one position.
-- A run submission form that accepts an HTTPS video URL.
-- A moderation queue with accept/reject actions.
-- A sample staff directory.
+The account system is prepared for Supabase Auth:
 
-## Run it locally
+- Email/password registration and login.
+- User sessions and logout.
+- A public player profile with a unique username and display name.
+- Database-managed roles: player, helper, moderator and admin.
+- Staff directory populated from real profiles in Supabase.
+- Profile edits are restricted to username and display name; players cannot edit their role.
 
-No build tools or package installation are needed.
+## Connect Supabase
 
-1. Clone or download this repository.
-2. Open index.html in a browser, or use VS Code's Live Server extension.
-3. Try adding a level at position 1 or 4, then check how the ranking changes.
-4. Submit a test run and open the Moderation tab to review it.
+1. Create a Supabase project at https://supabase.com/.
+2. Open **Project Settings -> API** and copy your Project URL and publishable key (the legacy anon key also works).
+3. Copy \`supabase-config.example.js\` to a new file named \`supabase-config.js\`.
+4. Put your Project URL in \`url\` and your publishable/anon key in \`anonKey\`.
+5. Do **not** put a service_role or secret key in browser code. The publishable/anon key is designed for public clients; database access must be protected by RLS.
+6. In the Supabase dashboard, open **SQL Editor**, paste the contents of \`supabase/schema.sql\`, and run it.
+7. In **Authentication -> URL Configuration**, set your local development URL (for example \`http://127.0.0.1:5500\`) and your deployed website URL as allowed redirect/site URLs.
+8. Serve the project with VS Code Live Server, then create an account. If email confirmation is enabled, verify the email before signing in.
+9. After creating your own account, assign the first admin role in the SQL Editor:
+   \`update public.profiles set role = 'admin' where username = 'your_username';\`
 
-## Important prototype limitations
+The local \`supabase-config.js\` file is ignored by Git. Keep it on your machine and configure it separately in every deployment environment.
 
-This is **not production-ready**:
+## Local development
 
-- Levels and submissions are stored in the browser's localStorage, so they are only visible in that browser.
-- There is no real account system or moderator authentication. The demo moderation and level-management controls are not protected.
-- Video proof is a link; files are not uploaded.
-- The leaderboard and staff profiles are sample data, not an official ranking or real staff roster.
+Open the folder in VS Code and run \`index.html\` with the Live Server extension. No npm installation or build step is required.
 
-The planned next milestone is Supabase: database-backed levels and submissions, user accounts, moderator roles enforced with Row Level Security, and secure video storage.
+## Important limitations
+
+**This is not a production-ready list yet.** The new Supabase integration handles accounts and player profiles. The leaderboard, level edits, run submissions and moderation decisions still use browser localStorage in this milestone. They are not shared across visitors and are not protected database operations yet. Do not use the local moderation panel to make official decisions.
+
+The next backend milestone should move levels and run submissions into Supabase tables with RLS policies, and make moderator actions run only through authorized database policies or trusted server-side functions.
 
 ## License
 

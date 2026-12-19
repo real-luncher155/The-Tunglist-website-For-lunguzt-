@@ -14,13 +14,7 @@ const starterLevels = [
   { id: "demo-08", name: "Starless", creator: "Solace", verifier: "Solace", points: 720 }
 ];
 
-const staffMembers = [
-  { name: "Luncher155", handle: "@luncher155", role: "Administrator", initials: "L", style: "admin" },
-  { name: "Nyx", handle: "@nyx", role: "List Moderator", initials: "N", style: "" },
-  { name: "Aster", handle: "@aster", role: "List Moderator", initials: "A", style: "" },
-  { name: "Solace", handle: "@solace", role: "Helper", initials: "S", style: "helper" },
-  { name: "Vanta", handle: "@vanta", role: "Helper", initials: "V", style: "helper" }
-];
+let staffMembers = [];
 
 function readStorage(key, fallback) {
   try {
@@ -173,10 +167,20 @@ function renderModeration() {
 }
 
 function renderStaff() {
+  if (staffMembers.length === 0) {
+    elements.staffGrid.innerHTML = '<div class="staff-empty">No staff profiles have been added yet. Once the list administrators assign staff roles, team members will appear here.</div>';
+    return;
+  }
+
   elements.staffGrid.innerHTML = staffMembers.map(function (member) {
-    return '<article class="staff-card"><div class="staff-card-top"><div class="staff-avatar">' + escapeHtml(member.initials) +
-      '</div><div><div class="staff-name">' + escapeHtml(member.name) + '</div><div class="staff-handle">' + escapeHtml(member.handle) +
-      '</div></div></div><span class="role-badge ' + escapeHtml(member.style) + '">' + escapeHtml(member.role.toUpperCase()) + '</span></article>';
+    const roleLabels = { admin: "Administrator", moderator: "List Moderator", helper: "Helper" };
+    const roleLabel = roleLabels[member.role] || "Staff";
+    const initials = (member.display_name || member.username || "?").trim().charAt(0).toUpperCase();
+    const style = member.role === "admin" ? "admin" : (member.role === "helper" ? "helper" : "");
+    const name = member.display_name || member.username;
+    return '<article class="staff-card"><div class="staff-card-top"><div class="staff-avatar">' + escapeHtml(initials) +
+      '</div><div><div class="staff-name">' + escapeHtml(name) + '</div><div class="staff-handle">@' + escapeHtml(member.username) +
+      '</div></div></div><span class="role-badge ' + style + '">' + escapeHtml(roleLabel.toUpperCase()) + '</span></article>';
   }).join("");
 }
 
@@ -302,4 +306,327 @@ elements.mobileMenu.addEventListener("click", function () {
 elements.addLevelDialog.addEventListener("click", function (event) {
   if (event.target === elements.addLevelDialog) elements.addLevelDialog.close();
 });
+
+// Supabase authentication. The browser only receives the project's public
+// publishable/anon key; never put a service_role or secret key in this file.
+let supabaseClient = null;
+let currentUser = null;
+let currentProfile = null;
+let authMode = "signin";
+
+const authElements = {
+  accountButton: document.getElementById("account-button"),
+  authDialog: document.getElementById("auth-dialog"),
+  authForm: document.getElementById("auth-form"),
+  authTitle: document.getElementById("auth-title"),
+  authMessage: document.getElementById("auth-message"),
+  authSubmit: document.getElementById("auth-submit"),
+  setupNotice: document.getElementById("auth-setup-notice"),
+  usernameWrap: document.getElementById("auth-username-wrap"),
+  usernameInput: document.getElementById("auth-username"),
+  emailInput: document.getElementById("auth-email"),
+  passwordInput: document.getElementById("auth-password"),
+  accountHeading: document.getElementById("account-display-heading"),
+  accountUsername: document.getElementById("account-username-heading"),
+  accountAvatar: document.getElementById("account-avatar"),
+  accountRole: document.getElementById("account-role-badge"),
+  accountEmail: document.getElementById("account-email"),
+  profileForm: document.getElementById("account-profile-form"),
+  profileUsername: document.getElementById("profile-username"),
+  profileDisplayName: document.getElementById("profile-display-name")
+};
+
+function hasSupabaseConfig() {
+  const config = window.TUNGLIST_SUPABASE_CONFIG || {};
+  return Boolean(config.url && config.anonKey &&
+    !String(config.url).includes("YOUR-PROJECT") &&
+    !String(config.anonKey).includes("YOUR-PUBLISHABLE"));
+}
+
+function roleLabel(role) {
+  return ({ admin: "Administrator", moderator: "Moderator", helper: "Helper", player: "Player" })[role] || "Player";
+}
+
+function canModerate() {
+  return Boolean(currentProfile && ["admin", "moderator"].includes(currentProfile.role));
+}
+
+function syncRoleVisibility() {
+  document.querySelectorAll("[data-staff-only]").forEach(function (element) {
+    // Without Supabase configured this remains a local-only UI demo.
+    element.hidden = Boolean(supabaseClient) && !canModerate();
+  });
+}
+
+function syncAccountHeader() {
+  if (!supabaseClient) {
+    authElements.accountButton.textContent = "Sign in";
+    authElements.accountButton.title = "Connect Supabase to enable accounts";
+  } else if (currentUser) {
+    const username = currentProfile && currentProfile.username
+      ? currentProfile.username
+      : (currentUser.user_metadata && currentUser.user_metadata.username) || "Account";
+    authElements.accountButton.textContent = "@" + username;
+    authElements.accountButton.title = "Open your account";
+  } else {
+    authElements.accountButton.textContent = "Sign in";
+    authElements.accountButton.title = "Sign in to your Tunglist account";
+  }
+  syncRoleVisibility();
+}
+
+async function loadCurrentProfile() {
+  if (!supabaseClient || !currentUser) {
+    currentProfile = null;
+    return;
+  }
+
+  const result = await supabaseClient
+    .from("profiles")
+    .select("id, username, display_name, role")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+
+  if (result.error) {
+    console.error("Could not load profile:", result.error);
+    currentProfile = {
+      id: currentUser.id,
+      username: (currentUser.user_metadata && currentUser.user_metadata.username) || "player",
+      display_name: (currentUser.user_metadata && currentUser.user_metadata.display_name) || "",
+      role: "player"
+    };
+    return;
+  }
+
+  currentProfile = result.data || {
+    id: currentUser.id,
+    username: (currentUser.user_metadata && currentUser.user_metadata.username) || "player",
+    display_name: "",
+    role: "player"
+  };
+}
+
+async function loadStaffProfiles() {
+  if (!supabaseClient) {
+    staffMembers = [];
+    renderStaff();
+    return;
+  }
+
+  const result = await supabaseClient
+    .from("profiles")
+    .select("id, username, display_name, role")
+    .in("role", ["admin", "moderator", "helper"])
+    .order("role", { ascending: true })
+    .order("username", { ascending: true });
+
+  if (result.error) {
+    console.error("Could not load staff profiles:", result.error);
+    staffMembers = [];
+  } else {
+    staffMembers = result.data || [];
+  }
+  renderStaff();
+}
+
+function renderAccountDetails() {
+  if (!currentUser || !currentProfile) return;
+  const username = currentProfile.username || "player";
+  const displayName = currentProfile.display_name || "";
+  const visibleName = displayName || username;
+  authElements.accountHeading.textContent = visibleName;
+  authElements.accountUsername.textContent = "@" + username;
+  authElements.accountAvatar.textContent = visibleName.charAt(0).toUpperCase();
+  authElements.accountRole.textContent = roleLabel(currentProfile.role).toUpperCase();
+  authElements.accountRole.className = "role-badge " +
+    (currentProfile.role === "admin" ? "admin" : (currentProfile.role === "helper" ? "helper" : ""));
+  authElements.accountEmail.textContent = currentUser.email || "Email unavailable";
+  authElements.profileUsername.value = username;
+  authElements.profileDisplayName.value = displayName;
+}
+
+async function syncAccountState(user) {
+  currentUser = user;
+  currentProfile = null;
+  if (currentUser) await loadCurrentProfile();
+  syncAccountHeader();
+  if (currentUser) renderAccountDetails();
+  await loadStaffProfiles();
+}
+
+function setAuthMessage(message, type) {
+  authElements.authMessage.textContent = message || "";
+  authElements.authMessage.className = "auth-message" + (type ? " is-" + type : "");
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const signingUp = mode === "signup";
+  authElements.authTitle.innerHTML = signingUp
+    ? 'Create your account<span class="heading-dot">.</span>'
+    : 'Welcome back<span class="heading-dot">.</span>';
+  authElements.usernameWrap.hidden = !signingUp;
+  authElements.usernameInput.required = signingUp;
+  authElements.passwordInput.autocomplete = signingUp ? "new-password" : "current-password";
+  authElements.authSubmit.innerHTML = signingUp ? 'Create account <span>↗</span>' : 'Sign in <span>↗</span>';
+  document.querySelectorAll("[data-auth-mode]").forEach(function (button) {
+    button.classList.toggle("is-active", button.dataset.authMode === mode);
+  });
+  setAuthMessage("", "");
+}
+
+function openAuthDialog() {
+  setAuthMode("signin");
+  if (!supabaseClient) {
+    authElements.setupNotice.hidden = false;
+    authElements.authSubmit.disabled = true;
+    authElements.emailInput.disabled = true;
+    authElements.passwordInput.disabled = true;
+    authElements.usernameInput.disabled = true;
+  } else {
+    authElements.setupNotice.hidden = true;
+    authElements.authSubmit.disabled = false;
+    authElements.emailInput.disabled = false;
+    authElements.passwordInput.disabled = false;
+    authElements.usernameInput.disabled = false;
+  }
+  authElements.authDialog.showModal();
+}
+
+async function initializeAuth() {
+  const config = window.TUNGLIST_SUPABASE_CONFIG || {};
+  if (!hasSupabaseConfig() || !window.supabase || !window.supabase.createClient) {
+    console.info("Supabase account system is waiting for supabase-config.js.");
+    syncAccountHeader();
+    await loadStaffProfiles();
+    return;
+  }
+
+  try {
+    supabaseClient = window.supabase.createClient(config.url, config.anonKey);
+    supabaseClient.auth.onAuthStateChange(function (_event, session) {
+      const sessionUser = session ? session.user : null;
+      // Supabase advises keeping database work out of this callback.
+      window.setTimeout(function () { syncAccountState(sessionUser); }, 0);
+    });
+
+    const result = await supabaseClient.auth.getSession();
+    if (result.error) throw result.error;
+    await syncAccountState(result.data.session ? result.data.session.user : null);
+  } catch (error) {
+    console.error("Supabase initialization failed:", error);
+    supabaseClient = null;
+    syncAccountHeader();
+    setAuthMessage("Could not connect to Supabase. Check the project URL and public key.", "error");
+  }
+}
+
+authElements.accountButton.addEventListener("click", function () {
+  if (currentUser) {
+    showView("account");
+  } else {
+    openAuthDialog();
+  }
+});
+
+document.getElementById("close-auth-dialog").addEventListener("click", function () {
+  authElements.authDialog.close();
+});
+
+document.querySelectorAll("[data-auth-mode]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    setAuthMode(button.dataset.authMode);
+  });
+});
+
+authElements.authForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!supabaseClient) {
+    setAuthMessage("Supabase is not configured. Follow the setup steps in README.md first.", "error");
+    return;
+  }
+
+  const email = authElements.emailInput.value.trim();
+  const password = authElements.passwordInput.value;
+  authElements.authSubmit.disabled = true;
+  setAuthMessage(authMode === "signup" ? "Creating your account..." : "Signing you in...", "");
+
+  try {
+    if (authMode === "signup") {
+      const username = authElements.usernameInput.value.trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+        throw new Error("Username must be 3–24 characters and use only letters, numbers or underscores.");
+      }
+      if (password.length < 8) throw new Error("Your password must be at least 8 characters.");
+
+      const result = await supabaseClient.auth.signUp({
+        email: email,
+        password: password,
+        options: { data: { username: username, display_name: username } }
+      });
+      if (result.error) throw result.error;
+
+      if (result.data.session) {
+        authElements.authDialog.close();
+        authElements.authForm.reset();
+        await syncAccountState(result.data.user);
+        showView("account");
+        showToast("Welcome to The Tunglist, @" + username + "!");
+      } else {
+        setAuthMessage("Account created. Check your email for a verification link before signing in.", "success");
+      }
+    } else {
+      const result = await supabaseClient.auth.signInWithPassword({ email: email, password: password });
+      if (result.error) throw result.error;
+      authElements.authDialog.close();
+      authElements.authForm.reset();
+      await syncAccountState(result.data.user);
+      showView("account");
+      showToast("Welcome back!");
+    }
+  } catch (error) {
+    setAuthMessage(error.message || "Authentication failed. Please try again.", "error");
+  } finally {
+    authElements.authSubmit.disabled = false;
+  }
+});
+
+authElements.profileForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!supabaseClient || !currentUser) return;
+
+  const username = authElements.profileUsername.value.trim().toLowerCase();
+  const displayName = authElements.profileDisplayName.value.trim();
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+    showToast("Username must be 3–24 characters: letters, numbers or underscores.");
+    return;
+  }
+
+  const result = await supabaseClient
+    .from("profiles")
+    .update({ username: username, display_name: displayName })
+    .eq("id", currentUser.id);
+
+  if (result.error) {
+    showToast(result.error.message || "Could not save your profile.");
+    return;
+  }
+
+  await syncAccountState(currentUser);
+  showToast("Profile updated.");
+});
+
+document.getElementById("sign-out-button").addEventListener("click", async function () {
+  if (!supabaseClient) return;
+  const result = await supabaseClient.auth.signOut();
+  if (result.error) {
+    showToast(result.error.message || "Could not sign out.");
+    return;
+  }
+  await syncAccountState(null);
+  showView("leaderboard");
+  showToast("You have been signed out.");
+});
+
 refreshUI();
+initializeAuth();
