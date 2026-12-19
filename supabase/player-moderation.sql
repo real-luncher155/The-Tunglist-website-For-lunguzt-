@@ -98,6 +98,7 @@ begin
   end if;
 
   if auth.uid() is not null
+    and current_user <> 'postgres'
     and old.name_locked
     and (
       new.username is distinct from old.username
@@ -349,3 +350,105 @@ $$;
 
 revoke all on function public.admin_set_profile_role(uuid, text) from public, anon;
 grant execute on function public.admin_set_profile_role(uuid, text) to authenticated;
+
+
+-- Dedicated staff rename RPC. It avoids sending profile edits through
+-- the Auth-admin Edge Function and keeps all permission checks in Postgres.
+create or replace function private.admin_rename_profile(
+  p_target_user_id uuid,
+  p_new_username text,
+  p_new_display_name text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  actor_role text;
+  target_role text;
+  clean_username text;
+  clean_display_name text;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'You must be signed in to rename players.'
+      using errcode = '42501';
+  end if;
+
+  if private.current_user_is_banned() then
+    raise exception 'A banned account cannot manage player profiles.'
+      using errcode = '42501';
+  end if;
+
+  select role into actor_role
+  from public.profiles
+  where id = (select auth.uid());
+
+  if actor_role is null or actor_role not in ('admin', 'moderator') then
+    raise exception 'Only moderators and administrators can rename players.'
+      using errcode = '42501';
+  end if;
+
+  if p_target_user_id is null then
+    raise exception 'Choose a valid player account.'
+      using errcode = '22023';
+  end if;
+
+  clean_username := lower(btrim(coalesce(p_new_username, '')));
+  clean_display_name := btrim(coalesce(p_new_display_name, ''));
+
+  if clean_username !~ '^[a-z0-9_]{3,24}$' then
+    raise exception 'Username must be 3–24 characters: letters, numbers or underscores.'
+      using errcode = '22023';
+  end if;
+
+  if length(clean_display_name) > 40 then
+    raise exception 'Display names can be up to 40 characters.'
+      using errcode = '22023';
+  end if;
+
+  select role into target_role
+  from public.profiles
+  where id = p_target_user_id;
+
+  if target_role is null then
+    raise exception 'That player account could not be found.'
+      using errcode = 'P0002';
+  end if;
+
+  if actor_role <> 'admin' and target_role in ('admin', 'moderator') then
+    raise exception 'Only administrators can rename moderators or administrators.'
+      using errcode = '42501';
+  end if;
+
+  update public.profiles
+  set username = clean_username,
+      display_name = clean_display_name,
+      name_locked = true
+  where id = p_target_user_id;
+
+  if not found then
+    raise exception 'That player account could not be found.'
+      using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+revoke all on function private.admin_rename_profile(uuid, text, text) from public, anon, authenticated;
+grant execute on function private.admin_rename_profile(uuid, text, text) to authenticated;
+
+create or replace function public.admin_rename_profile(
+  p_target_user_id uuid,
+  p_new_username text,
+  p_new_display_name text
+)
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.admin_rename_profile(p_target_user_id, p_new_username, p_new_display_name);
+$$;
+
+revoke all on function public.admin_rename_profile(uuid, text, text) from public, anon;
+grant execute on function public.admin_rename_profile(uuid, text, text) to authenticated;
