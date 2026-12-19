@@ -36,7 +36,7 @@ function writeStorage(key, value) {
 }
 
 let levels = readStorage(STORAGE_KEYS.levels, starterLevels);
-let submissions = readStorage(STORAGE_KEYS.submissions, []);
+let submissions = [];
 let toastTimer;
 
 const elements = {
@@ -50,6 +50,7 @@ const elements = {
   moderationList: document.getElementById("moderation-list"),
   submissionLevel: document.getElementById("submission-level"),
   submissionForm: document.getElementById("submission-form"),
+  mySubmissions: document.getElementById("my-submissions"),
   addLevelDialog: document.getElementById("add-level-dialog"),
   addLevelForm: document.getElementById("add-level-form"),
   levelPosition: document.getElementById("level-position"),
@@ -129,6 +130,8 @@ function renderStats() {
   elements.pendingCount.textContent = pending;
   elements.navPendingCount.textContent = pending;
   elements.moderationPendingCount.textContent = pending;
+  const pendingLabel = document.getElementById("stat-pending-label");
+  if (pendingLabel) pendingLabel.textContent = "PENDING RUNS";
 }
 
 function renderSubmissionOptions() {
@@ -184,10 +187,101 @@ function renderStaff() {
   }).join("");
 }
 
+
+function canModerate() {
+  return Boolean(currentProfile && ["admin", "moderator"].includes(currentProfile.role));
+}
+
+async function loadRunSubmissions() {
+  if (!supabaseClient || !currentUser) {
+    submissions = [];
+    renderModeration();
+    renderMySubmissions();
+    renderStats();
+    return;
+  }
+
+  const query = supabaseClient
+    .from("run_submissions")
+    .select("id, user_id, level_id, level_name, video_url, notes, status, review_note, reviewed_by, reviewed_at, created_at")
+    .order("created_at", { ascending: false });
+
+  const result = await query;
+  if (result.error) {
+    console.error("Could not load run submissions:", result.error);
+    showToast("Could not load run submissions. Check your database migration.");
+    submissions = [];
+  } else {
+    submissions = result.data || [];
+  }
+
+  renderModeration();
+  renderMySubmissions();
+  renderStats();
+}
+
+function renderMySubmissions() {
+  if (!elements.mySubmissions) return;
+  if (!currentUser) {
+    elements.mySubmissions.innerHTML = '<div class="empty-state">Sign in to submit a run and track your submissions.</div>';
+    return;
+  }
+
+  const mine = submissions.filter(function (item) { return item.user_id === currentUser.id; });
+  if (mine.length === 0) {
+    elements.mySubmissions.innerHTML = '<div class="empty-state">You have not submitted any runs yet.</div>';
+    return;
+  }
+
+  const labels = { pending: "Pending review", accepted: "Accepted", rejected: "Rejected" };
+  elements.mySubmissions.innerHTML = mine.map(function (item) {
+    const videoUrl = safeHttpsUrl(item.video_url);
+    const proof = videoUrl
+      ? '<a class="video-link" href="' + escapeHtml(videoUrl) + '" target="_blank" rel="noopener noreferrer">Open proof ↗</a>'
+      : "";
+    const note = item.status === "rejected" && item.review_note
+      ? '<p class="review-notes">Reason: ' + escapeHtml(item.review_note) + '</p>'
+      : "";
+    return '<article class="my-run-row"><div><b>' + escapeHtml(item.level_name) + '</b><span class="run-date">' +
+      escapeHtml(new Date(item.created_at).toLocaleString()) + '</span>' + proof + note +
+      '</div><span class="run-status status-' + escapeHtml(item.status) + '">' +
+      escapeHtml(labels[item.status] || item.status) + '</span></article>';
+  }).join("");
+}
+
+function renderModeration() {
+  if (!canModerate()) {
+    elements.moderationList.innerHTML = '<div class="empty-state">Moderator access is required to view the review queue.</div>';
+    return;
+  }
+
+  const pending = submissions.filter(function (item) { return item.status === "pending"; });
+  if (pending.length === 0) {
+    elements.moderationList.innerHTML = '<div class="empty-state">No pending submissions right now. You are all caught up ✳</div>';
+    return;
+  }
+
+  elements.moderationList.innerHTML = pending.map(function (item) {
+    const proofUrl = safeHttpsUrl(item.video_url);
+    const proof = proofUrl
+      ? '<a class="video-link" href="' + escapeHtml(proofUrl) + '" target="_blank" rel="noopener noreferrer">Open video proof ↗</a>'
+      : '<span class="review-meta">Invalid proof URL.</span>';
+    return '<article class="review-card"><div><h3>' + escapeHtml(item.level_name) +
+      ' <span class="level-subtitle">RUN SUBMISSION</span></h3>' +
+      '<div class="review-meta">Player ID: ' + escapeHtml(item.user_id) +
+      '<br>Submitted: ' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</div>' +
+      (item.notes ? '<p class="review-notes">' + escapeHtml(item.notes) + '</p>' : '') + proof + '</div>' +
+      '<div class="review-actions"><button class="accept-button" data-review-action="accepted" data-submission-id="' +
+      escapeHtml(item.id) + '">✓ Accept</button><button class="reject-button" data-review-action="rejected" data-submission-id="' +
+      escapeHtml(item.id) + '">✕ Reject</button></div></article>';
+  }).join("");
+}
+
 function refreshUI() {
   renderLeaderboard();
   renderSubmissionOptions();
   renderModeration();
+  renderMySubmissions();
   renderStats();
   renderStaff();
 }
@@ -268,35 +362,81 @@ elements.addLevelForm.addEventListener("submit", function (event) {
   showToast("Level inserted. All lower ranks have shifted down.");
 });
 
-elements.submissionForm.addEventListener("submit", function (event) {
+elements.submissionForm.addEventListener("submit", async function (event) {
   event.preventDefault();
+  if (!supabaseClient || !currentUser || !currentProfile) {
+    showToast("Please sign in before submitting a run.");
+    openAuthDialog();
+    return;
+  }
+
   const formData = new FormData(elements.submissionForm);
-  const playerName = String(formData.get("playerName") || "").trim();
   const levelId = String(formData.get("levelId") || "");
+  const level = levels.find(function (item) { return item.id === levelId; });
   const videoUrl = safeHttpsUrl(String(formData.get("videoUrl") || "").trim());
   const notes = String(formData.get("notes") || "").trim();
-  if (!playerName || !levels.some(function (level) { return level.id === levelId; })) {
-    showToast("Please enter your name and choose a listed level.");
+
+  if (!level) {
+    showToast("Please choose a listed level.");
     return;
   }
   if (!videoUrl) {
     showToast("Please provide a valid HTTPS video link.");
     return;
   }
-  submissions.unshift({
-    id: "submission-" + Date.now(), playerName: playerName, levelId: levelId,
-    videoUrl: videoUrl, notes: notes, status: "pending", createdAt: new Date().toISOString()
-  });
-  writeStorage(STORAGE_KEYS.submissions, submissions);
-  elements.submissionForm.reset();
-  refreshUI();
-  showToast("Run submitted to the local demo moderation queue.");
+
+  const submitButton = elements.submissionForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    const result = await supabaseClient.from("run_submissions").insert({
+      level_id: String(level.id),
+      level_name: level.name,
+      video_url: videoUrl,
+      notes: notes || null
+    });
+    if (result.error) throw result.error;
+    elements.submissionForm.reset();
+    await loadRunSubmissions();
+    showToast("Your run was submitted and is waiting for moderator review.");
+  } catch (error) {
+    console.error("Run submission failed:", error);
+    showToast(error.message || "Could not submit your run. Please try again.");
+  } finally {
+    submitButton.disabled = false;
+  }
 });
 
-elements.moderationList.addEventListener("click", function (event) {
+elements.moderationList.addEventListener("click", async function (event) {
   const button = event.target.closest("[data-review-action]");
-  if (!button) return;
-  reviewSubmission(button.dataset.submissionId, button.dataset.reviewAction);
+  if (!button || !canModerate()) return;
+  const status = button.dataset.reviewAction;
+  const submissionId = button.dataset.submissionId;
+  let reviewNote = null;
+  if (status === "rejected") {
+    reviewNote = window.prompt("Why is this run being rejected? (Required)") || "";
+    if (!reviewNote.trim()) {
+      showToast("A rejection reason is required.");
+      return;
+    }
+  }
+  button.disabled = true;
+  try {
+    const result = await supabaseClient
+      .from("run_submissions")
+      .update({ status: status, review_note: reviewNote })
+      .eq("id", submissionId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data) throw new Error("This submission was already reviewed or you do not have permission.");
+    await loadRunSubmissions();
+    showToast(status === "accepted" ? "Run accepted." : "Run rejected.");
+  } catch (error) {
+    console.error("Review action failed:", error);
+    showToast(error.message || "Could not save the moderation decision.");
+    button.disabled = false;
+  }
 });
 
 elements.mobileMenu.addEventListener("click", function () {
@@ -354,7 +494,7 @@ function canModerate() {
 function syncRoleVisibility() {
   document.querySelectorAll("[data-staff-only]").forEach(function (element) {
     // Without Supabase configured this remains a local-only UI demo.
-    element.hidden = Boolean(supabaseClient) && !canModerate();
+    element.hidden = !supabaseClient || !currentUser || !canModerate();
   });
 }
 
@@ -452,6 +592,7 @@ async function syncAccountState(user) {
   syncAccountHeader();
   if (currentUser) renderAccountDetails();
   await loadStaffProfiles();
+  await loadRunSubmissions();
 }
 
 function setAuthMessage(message, type) {
@@ -499,6 +640,7 @@ async function initializeAuth() {
     console.info("Supabase account system is waiting for supabase-config.js.");
     syncAccountHeader();
     await loadStaffProfiles();
+    await loadRunSubmissions();
     return;
   }
 
