@@ -1,1 +1,3 @@
-# The-Tunglist-website-For-lunguzt-
+# The-Tunglist-website-For-lunguzt
+
+## Licenced under CC BY-NC
