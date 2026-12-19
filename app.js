@@ -579,6 +579,13 @@ document.querySelectorAll("[data-view]").forEach(function (button) {
 });
 elements.search.addEventListener("input", renderLeaderboard);
 elements.filter.addEventListener("change", renderLeaderboard);
+if (elements.statsSearch) elements.statsSearch.addEventListener("input", function () { renderPlayerStats(); });
+if (elements.statsList) elements.statsList.addEventListener("click", function (event) {
+  const button = event.target.closest("[data-player-stats-id]");
+  if (!button) return;
+  selectedPlayerId = button.dataset.playerStatsId;
+  renderPlayerStats();
+});
 document.getElementById("add-level-button").addEventListener("click", openAddLevelDialog);
 elements.leaderboardBody.addEventListener("click", function (event) {
   const button = event.target.closest("[data-delete-level]");
