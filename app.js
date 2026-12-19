@@ -22,6 +22,8 @@ let selectedProfileRunsUserId = null;
 let selectedProfileRunsLoading = false;
 let selectedProfileRunsError = null;
 let selectedProfileRunsRequest = 0;
+let currentSanction = null;
+let playerManagementProfiles = [];
 
 function readStorage(key, fallback) {
   try {
@@ -71,6 +73,9 @@ const elements = {
   addLevelButton: document.getElementById("add-level-button"),
   staffManagerList: document.getElementById("staff-manager-list"),
   staffManagerSearch: document.getElementById("staff-manager-search"),
+  playerManagementList: document.getElementById("player-management-list"),
+  playerManagementSearch: document.getElementById("player-management-search"),
+  restrictionNotice: document.getElementById("account-restriction-notice"),
   toast: document.getElementById("toast"),
   mobileMenu: document.getElementById("mobile-menu"),
   mainNav: document.querySelector(".main-nav")
@@ -199,24 +204,49 @@ function renderSubmissionOptions() {
 }
 
 function renderModeration() {
-  const pending = submissions.filter(function (submission) { return submission.status === "pending"; });
-  if (pending.length === 0) {
-    elements.moderationList.innerHTML = '<div class="empty-state">No pending submissions right now. You are all caught up ✳</div>';
+  if (!canModerate()) {
+    elements.moderationList.innerHTML = '<div class="empty-state">Moderator access is required to review runs.</div>';
     return;
   }
-  elements.moderationList.innerHTML = pending.map(function (submission) {
-    const level = levels.find(function (item) { return item.id === submission.levelId; });
-    const levelName = level ? level.name : "Removed level";
-    const videoUrl = safeHttpsUrl(submission.videoUrl);
+
+  const pending = submissions.filter(function (submission) { return submission.status === "pending"; });
+  const accepted = submissions.filter(function (submission) { return submission.status === "accepted"; });
+
+  function renderReviewCard(submission, isAccepted) {
+    const videoUrl = safeHttpsUrl(submission.video_url);
     const videoLink = videoUrl
       ? '<a class="video-link" href="' + escapeHtml(videoUrl) + '" target="_blank" rel="noopener noreferrer">Open video proof ↗</a>'
       : '<span class="review-meta">Video link is invalid.</span>';
-    return '<article class="review-card"><div><h3>' + escapeHtml(submission.playerName) + ' <span class="level-subtitle">SUBMITTED A RUN</span></h3>' +
-      '<div class="review-meta">Level: <b>' + escapeHtml(levelName) + '</b><br>Submitted: ' + escapeHtml(new Date(submission.createdAt).toLocaleString()) + '</div>' +
-      (submission.notes ? '<p class="review-notes">' + escapeHtml(submission.notes) + '</p>' : '') + videoLink + '</div>' +
-      '<div class="review-actions"><button class="accept-button" data-review-action="accepted" data-submission-id="' + escapeHtml(submission.id) + '">✓ Accept</button>' +
-      '<button class="reject-button" data-review-action="rejected" data-submission-id="' + escapeHtml(submission.id) + '">✕ Reject</button></div></article>';
-  }).join("");
+    const player = Array.isArray(submission.player) ? submission.player[0] : submission.player;
+    const playerName = player && (player.display_name || player.username)
+      ? (player.display_name || player.username) + ' (@' + player.username + ')'
+      : 'Player ' + String(submission.user_id).slice(0, 8);
+    const label = isAccepted ? 'ACCEPTED RECORD' : 'PENDING REVIEW';
+    const action = isAccepted
+      ? '<button class="reject-button" data-review-action="rejected" data-review-current-status="accepted" data-submission-id="' + escapeHtml(submission.id) + '">↶ Revoke acceptance</button>'
+      : '<button class="accept-button" data-review-action="accepted" data-review-current-status="pending" data-submission-id="' + escapeHtml(submission.id) + '">✓ Accept</button>' +
+        '<button class="reject-button" data-review-action="rejected" data-review-current-status="pending" data-submission-id="' + escapeHtml(submission.id) + '">✕ Reject</button>';
+
+    return '<article class="review-card"><div><h3>' + escapeHtml(playerName) + ' <span class="level-subtitle">' + label + '</span></h3>' +
+      '<div class="review-meta">Level: <b>' + escapeHtml(submission.level_name) + '</b><br>Submitted: ' +
+      escapeHtml(new Date(submission.created_at).toLocaleString()) + '</div>' +
+      (submission.notes ? '<p class="review-notes">' + escapeHtml(submission.notes) + '</p>' : '') +
+      videoLink + '</div><div class="review-actions">' + action + '</div></article>';
+  }
+
+  const pendingMarkup = pending.length
+    ? pending.map(function (item) { return renderReviewCard(item, false); }).join("")
+    : '<div class="empty-state">No pending runs right now. You are all caught up ✳</div>';
+  const acceptedMarkup = accepted.length
+    ? accepted.map(function (item) { return renderReviewCard(item, true); }).join("")
+    : '<div class="empty-state">No accepted runs are available to review.</div>';
+
+  elements.moderationList.innerHTML =
+    '<section class="moderation-group"><div class="moderation-group-heading"><h3>Pending submissions</h3><span>' + pending.length + '</span></div>' +
+    pendingMarkup + '</section>' +
+    '<section class="moderation-group accepted-review-group"><div class="moderation-group-heading"><h3>Accepted records</h3><span>' + accepted.length + '</span></div>' +
+    '<p class="moderation-group-hint">Found a cheat or invalid record after approval? Revoke its acceptance here. Its public record and points will be removed.</p>' +
+    acceptedMarkup + '</section>';
 }
 
 async function loadStaffManagerProfiles() {
@@ -295,6 +325,161 @@ async function changeStaffRole(userId, role, select) {
     showToast(error.message || "Could not update this account's role.");
     select.value = previous;
     select.disabled = false;
+  }
+}
+
+async function loadPlayerManagementProfiles() {
+  if (!elements.playerManagementList) return;
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    playerManagementProfiles = [];
+    elements.playerManagementList.innerHTML = "";
+    return;
+  }
+
+  elements.playerManagementList.innerHTML = '<div class="staff-empty">Loading player accounts…</div>';
+  const [profilesResult, sanctionsResult] = await Promise.all([
+    supabaseClient.from("profiles")
+      .select("id, username, display_name, role")
+      .order("username", { ascending: true })
+      .limit(250),
+    supabaseClient.from("player_sanctions")
+      .select("user_id, sanction_type, reason, expires_at, created_at")
+  ]);
+
+  if (profilesResult.error || sanctionsResult.error) {
+    console.error("Could not load player management data:", profilesResult.error || sanctionsResult.error);
+    elements.playerManagementList.innerHTML = '<div class="staff-empty">Could not load player management data. Refresh and try again.</div>';
+    return;
+  }
+
+  const sanctionsByUser = new Map((sanctionsResult.data || []).map(function (item) {
+    return [item.user_id, item];
+  }));
+  playerManagementProfiles = (profilesResult.data || []).map(function (profile) {
+    return { ...profile, sanction: sanctionsByUser.get(profile.id) || null };
+  });
+  renderPlayerManagement();
+}
+
+function renderPlayerManagement() {
+  if (!elements.playerManagementList) return;
+  const search = elements.playerManagementSearch ? elements.playerManagementSearch.value.trim().toLowerCase() : "";
+  const filtered = playerManagementProfiles.filter(function (profile) {
+    return [profile.username, profile.display_name, profile.role].some(function (value) {
+      return String(value || "").toLowerCase().includes(search);
+    });
+  });
+  if (!filtered.length) {
+    elements.playerManagementList.innerHTML = '<div class="staff-empty">No matching player accounts found.</div>';
+    return;
+  }
+
+  elements.playerManagementList.innerHTML = filtered.map(function (profile) {
+    const displayName = profile.display_name || profile.username;
+    const sanction = profile.sanction;
+    const timeoutActive = sanction && sanction.sanction_type === "timeout" &&
+      sanction.expires_at && new Date(sanction.expires_at).getTime() > Date.now();
+    const isBanned = sanction && sanction.sanction_type === "ban";
+    let statusText = "GOOD STANDING";
+    let statusClass = "is-clear";
+    if (isBanned) {
+      statusText = "BANNED";
+      statusClass = "is-banned";
+    } else if (timeoutActive) {
+      statusText = "TIMED OUT · " + new Date(sanction.expires_at).toLocaleString();
+      statusClass = "is-timed-out";
+    } else if (sanction && sanction.sanction_type === "timeout") {
+      statusText = "TIMEOUT EXPIRED";
+    }
+
+    const isSelf = profile.id === currentUser.id;
+    const isAdminTarget = profile.role === "admin";
+    const moderatorProtected = currentProfile.role !== "admin" && ["admin", "moderator"].includes(profile.role);
+    const canSanctionTarget = !isSelf && !isAdminTarget && !moderatorProtected;
+    const actionButtons = sanction && (isBanned || timeoutActive)
+      ? '<button class="player-action-button lift" type="button" data-player-action="lift" data-player-id="' + escapeHtml(profile.id) + '">Lift restriction</button>'
+      : '<button class="player-action-button timeout" type="button" data-player-action="timeout" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Timeout</button>' +
+        '<button class="player-action-button ban" type="button" data-player-action="ban" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Ban</button>';
+    const renameDisabled = currentProfile.role !== "admin" && ["admin", "moderator"].includes(profile.role);
+    return '<article class="player-management-row"><div class="player-management-person">' +
+      profileAvatarMarkup(profile, "player-management-avatar") +
+      '<div><b>' + escapeHtml(displayName) + '</b><span>@' + escapeHtml(profile.username) + ' · ' +
+      escapeHtml(profile.role) + (isSelf ? ' · YOU' : '') + '</span><small class="player-sanction-state ' + statusClass + '">' +
+      escapeHtml(statusText) + '</small></div></div><div class="player-management-actions">' +
+      '<button class="player-action-button rename" type="button" data-player-action="rename" data-player-id="' + escapeHtml(profile.id) + '"' +
+      (renameDisabled ? ' disabled' : '') + '>Rename</button>' + actionButtons + '</div></article>';
+  }).join("");
+}
+
+async function managePlayerAction(action, userId, button) {
+  const profile = playerManagementProfiles.find(function (item) { return item.id === userId; });
+  if (!profile || !canModerate()) return;
+  const displayName = profile.display_name || profile.username;
+  const body = { action: action, targetUserId: userId };
+
+  if (action === "rename") {
+    const username = window.prompt("New username (3–24 letters, numbers or underscores):", profile.username);
+    if (username === null) return;
+    const cleanUsername = username.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+      showToast("Username must be 3–24 characters: letters, numbers or underscores.");
+      return;
+    }
+    const newDisplayName = window.prompt("New public display name (up to 40 characters):", profile.display_name || "");
+    if (newDisplayName === null) return;
+    if (newDisplayName.trim().length > 40) {
+      showToast("Display names can be up to 40 characters.");
+      return;
+    }
+    body.username = cleanUsername;
+    body.displayName = newDisplayName.trim();
+  } else if (action === "timeout") {
+    const duration = window.prompt("Timeout length in hours (1–720):", "24");
+    if (duration === null) return;
+    const durationHours = Number(duration.trim());
+    if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 720) {
+      showToast("Enter a timeout between 1 and 720 hours.");
+      return;
+    }
+    const reason = window.prompt("Why is " + displayName + " being timed out?");
+    if (reason === null || !reason.trim()) {
+      showToast("A reason is required for a timeout.");
+      return;
+    }
+    body.durationHours = durationHours;
+    body.reason = reason.trim();
+  } else if (action === "ban") {
+    if (!window.confirm("Permanently ban @" + profile.username + " from The Tunglist?")) return;
+    const reason = window.prompt("Why is " + displayName + " being banned?");
+    if (reason === null || !reason.trim()) {
+      showToast("A reason is required for a ban.");
+      return;
+    }
+    body.reason = reason.trim();
+  } else if (action === "lift") {
+    if (!window.confirm("Lift the current restriction for @" + profile.username + "?")) return;
+  } else {
+    return;
+  }
+
+  if (button) button.disabled = true;
+  try {
+    const result = await supabaseClient.functions.invoke("manage-player", { body: body });
+    if (result.error) throw result.error;
+    if (result.data && result.data.error) throw new Error(result.data.error);
+    showToast((result.data && result.data.message) || "Player updated.");
+    await loadPlayerManagementProfiles();
+    await loadPlayerStats();
+    await loadStaffProfiles();
+    if (userId === currentUser.id && action === "rename") {
+      await loadCurrentProfile();
+      renderAccountDetails();
+      syncAccountHeader();
+    }
+  } catch (error) {
+    console.error("Player management action failed:", error);
+    showToast(error.message || "Could not update this player.");
+    if (button) button.disabled = false;
   }
 }
 
@@ -458,7 +643,7 @@ function renderPublicProfileRuns() {
 }
 
 function canModerate() {
-  return Boolean(currentProfile && ["admin", "moderator"].includes(currentProfile.role));
+  return Boolean(currentProfile && ["admin", "moderator"].includes(currentProfile.role) && !isCurrentUserBanned());
 }
 
 async function loadRunSubmissions() {
@@ -748,6 +933,14 @@ elements.submissionForm.addEventListener("submit", async function (event) {
     openAuthDialog();
     return;
   }
+  if (isCurrentUserBanned()) {
+    showToast("Your account is banned from The Tunglist.");
+    return;
+  }
+  if (isCurrentUserTimedOut()) {
+    showToast("Your timeout is active. You cannot submit runs yet.");
+    return;
+  }
 
   const formData = new FormData(elements.submissionForm);
   const levelId = String(formData.get("levelId") || "");
@@ -793,9 +986,10 @@ elements.moderationList.addEventListener("click", async function (event) {
   if (!button || !canModerate()) return;
   const status = button.dataset.reviewAction;
   const submissionId = button.dataset.submissionId;
+  const currentStatus = button.dataset.reviewCurrentStatus || "pending";
   let reviewNote = null;
   if (status === "rejected") {
-    reviewNote = window.prompt("Why is this run being rejected? (Required)") || "";
+    reviewNote = window.prompt("Why is this run being rejected? A reason is required.") || "";
     if (!reviewNote.trim()) {
       showToast("A rejection reason is required.");
       return;
@@ -807,11 +1001,11 @@ elements.moderationList.addEventListener("click", async function (event) {
       .from("run_submissions")
       .update({ status: status, review_note: reviewNote })
       .eq("id", submissionId)
-      .eq("status", "pending")
+      .eq("status", currentStatus)
       .select("id")
       .maybeSingle();
     if (result.error) throw result.error;
-    if (!result.data) throw new Error("This submission was already reviewed or you do not have permission.");
+    if (!result.data) throw new Error("This run was already changed or you do not have permission.");
     await loadRunSubmissions();
     await loadPlayerStats();
     if (selectedPlayerId) {
@@ -876,17 +1070,21 @@ function roleLabel(role) {
 }
 
 function canModerate() {
-  return Boolean(currentProfile && ["admin", "moderator"].includes(currentProfile.role));
+  return Boolean(currentProfile && ["admin", "moderator"].includes(currentProfile.role) && !isCurrentUserBanned());
 }
 
 function syncRoleVisibility() {
   document.querySelectorAll("[data-staff-only]").forEach(function (element) {
-    element.hidden = !supabaseClient || !currentUser || !canModerate();
+    element.hidden = !supabaseClient || !currentUser || !canModerate() || isCurrentUserBanned();
   });
   document.querySelectorAll("[data-admin-only]").forEach(function (element) {
-    element.hidden = !supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin";
+    element.hidden = !supabaseClient || !currentUser || !currentProfile ||
+      currentProfile.role !== "admin" || isCurrentUserBanned();
   });
-  if (elements.addLevelButton) elements.addLevelButton.hidden = !supabaseClient || !currentUser || !canModerate();
+  if (elements.addLevelButton) {
+    elements.addLevelButton.hidden = !supabaseClient || !currentUser || !canModerate() || isCurrentUserBanned();
+  }
+  updateAccountRestrictionNotice();
   if (elements.leaderboardBody) renderLeaderboard();
 }
 
@@ -915,7 +1113,7 @@ async function loadCurrentProfile() {
 
   const result = await supabaseClient
     .from("profiles")
-    .select("id, username, display_name, role, avatar_emoji, avatar_color")
+    .select("id, username, display_name, role, avatar_emoji, avatar_color, name_locked")
     .eq("id", currentUser.id)
     .maybeSingle();
 
@@ -927,7 +1125,8 @@ async function loadCurrentProfile() {
       display_name: (currentUser.user_metadata && currentUser.user_metadata.display_name) || "",
       role: "player",
       avatar_emoji: "🎮",
-      avatar_color: "#a78bfa"
+      avatar_color: "#a78bfa",
+      name_locked: false
     };
     return;
   }
@@ -981,12 +1180,79 @@ function renderAccountDetails() {
   authElements.profileDisplayName.value = displayName;
   authElements.profileAvatarEmoji.value = getProfileAvatarEmoji(currentProfile);
   authElements.profileAvatarColor.value = getProfileAvatarColor(currentProfile);
+  authElements.profileUsername.disabled = Boolean(currentProfile.name_locked);
+  authElements.profileDisplayName.disabled = Boolean(currentProfile.name_locked);
+  const nameLockNotice = document.getElementById("profile-name-lock-notice");
+  if (nameLockNotice) nameLockNotice.hidden = !currentProfile.name_locked;
+}
+
+function isCurrentUserBanned() {
+  return Boolean(currentSanction && currentSanction.sanction_type === "ban");
+}
+
+function isCurrentUserTimedOut() {
+  return Boolean(currentSanction && currentSanction.sanction_type === "timeout" &&
+    currentSanction.expires_at && new Date(currentSanction.expires_at).getTime() > Date.now());
+}
+
+async function loadCurrentSanction() {
+  currentSanction = null;
+  if (!supabaseClient || !currentUser) {
+    updateAccountRestrictionNotice();
+    return;
+  }
+  const result = await supabaseClient
+    .from("player_sanctions")
+    .select("sanction_type, reason, expires_at")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+  if (result.error) {
+    console.error("Could not load account restriction:", result.error);
+  } else if (result.data) {
+    const sanction = result.data;
+    const activeTimeout = sanction.sanction_type === "timeout" &&
+      sanction.expires_at && new Date(sanction.expires_at).getTime() > Date.now();
+    currentSanction = sanction.sanction_type === "ban" || activeTimeout ? sanction : null;
+  }
+  updateAccountRestrictionNotice();
+}
+
+function updateAccountRestrictionNotice() {
+  const notice = elements.restrictionNotice;
+  if (notice) {
+    if (isCurrentUserBanned()) {
+      notice.hidden = false;
+      notice.className = "account-restriction-notice is-ban";
+      notice.textContent = "Your Tunglist account is banned. You can still view public pages, but account actions and staff tools are blocked. Reason: " +
+        (currentSanction.reason || "No reason supplied.");
+    } else if (isCurrentUserTimedOut()) {
+      notice.hidden = false;
+      notice.className = "account-restriction-notice is-timeout";
+      notice.textContent = "Your account is timed out from submitting runs until " +
+        new Date(currentSanction.expires_at).toLocaleString() + ". Reason: " +
+        (currentSanction.reason || "No reason supplied.");
+    } else {
+      notice.hidden = true;
+      notice.textContent = "";
+      notice.className = "account-restriction-notice";
+    }
+  }
+  if (elements.submissionForm) {
+    const submitButton = elements.submissionForm.querySelector('button[type="submit"]');
+    if (submitButton) submitButton.disabled = isCurrentUserBanned() || isCurrentUserTimedOut();
+  }
 }
 
 async function syncAccountState(user) {
   currentUser = user;
   currentProfile = null;
-  if (currentUser) await loadCurrentProfile();
+  currentSanction = null;
+  if (currentUser) {
+    await loadCurrentProfile();
+    await loadCurrentSanction();
+  } else {
+    updateAccountRestrictionNotice();
+  }
   syncAccountHeader();
   if (currentUser) renderAccountDetails();
   const submitAccountName = document.getElementById("submission-account-name");
@@ -995,6 +1261,7 @@ async function syncAccountState(user) {
   await loadLevels();
   await loadStaffProfiles();
   await loadStaffManagerProfiles();
+  await loadPlayerManagementProfiles();
   await loadRunSubmissions();
   await loadPlayerStats();
 }
@@ -1152,6 +1419,11 @@ authElements.profileForm.addEventListener("submit", async function (event) {
 
   const username = authElements.profileUsername.value.trim().toLowerCase();
   const displayName = authElements.profileDisplayName.value.trim();
+  if (currentProfile && currentProfile.name_locked &&
+      (username !== currentProfile.username || displayName !== currentProfile.display_name)) {
+    showToast("Your public name was assigned by staff and cannot be changed here.");
+    return;
+  }
   if (!/^[a-z0-9_]{3,24}$/.test(username)) {
     showToast("Username must be 3–24 characters: letters, numbers or underscores.");
     return;
@@ -1215,5 +1487,16 @@ if (elements.staffManagerList) {
     const select = event.target.closest("[data-staff-user]");
     if (!select) return;
     changeStaffRole(select.dataset.staffUser, select.value, select);
+  });
+}
+
+if (elements.playerManagementSearch) {
+  elements.playerManagementSearch.addEventListener("input", renderPlayerManagement);
+}
+if (elements.playerManagementList) {
+  elements.playerManagementList.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-player-action]");
+    if (!button) return;
+    managePlayerAction(button.dataset.playerAction, button.dataset.playerId, button);
   });
 }
