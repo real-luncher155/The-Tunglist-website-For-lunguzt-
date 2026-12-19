@@ -76,7 +76,7 @@
             <label class="filter-label"><span>SHOW</span><select id="category-filter"><option value="all">All levels</option><option value="top10">Top 10</option><option value="top25">Top 25</option></select></label>
           </div>
           <div class="leaderboard-table">
-            <div class="table-head"><span>RANK</span><span>LEVEL</span><span>CREATOR</span><span>VERIFIER</span><span class="points-heading">POINTS</span><span></span></div>
+            <div class="table-head"><span>RANK</span><span>LEVEL</span><span>ID</span><span>CREATOR</span><span>VERIFIER</span><span class="points-heading">POINTS</span><span></span></div>
             <div id="leaderboard-body" aria-live="polite"></div>
           </div>
           <p class="list-footnote"><span class="tiny-star">✳</span> Positions are managed by the list team. Changes are shared with the community.</p>
@@ -196,6 +196,7 @@
     <form class="modal-card" id="add-level-form">
       <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> LIST MANAGEMENT</div><h2>Add a level<span class="heading-dot">.</span></h2></div><button type="button" class="modal-close" id="close-dialog" aria-label="Close dialog">×</button></div>
       <p class="modal-description">Choose where the level belongs. Every level at that position and below will automatically move down one spot.</p>
+      <label class="field-label" for="level-gd-id">GEOMETRY DASH LEVEL ID</label><input class="text-input" id="level-gd-id" name="gdId" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="e.g. 321554115" autocomplete="off" required>
       <label class="field-label" for="level-name">LEVEL NAME</label><input class="text-input" id="level-name" name="levelName" maxlength="80" placeholder="e.g. Acheron" required>
       <div class="two-fields"><div><label class="field-label" for="level-creator">CREATOR</label><input class="text-input" id="level-creator" name="creator" maxlength="50" placeholder="Creator name" required></div><div><label class="field-label" for="level-verifier">VERIFIER</label><input class="text-input" id="level-verifier" name="verifier" maxlength="50" placeholder="Verifier name" required></div></div>
       <label class="field-label" for="level-position">INSERT AT POSITION</label><input class="text-input" id="level-position" name="position" type="number" min="1" value="1" required>
