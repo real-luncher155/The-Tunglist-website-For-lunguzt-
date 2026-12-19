@@ -56,6 +56,8 @@ const elements = {
   levelPosition: document.getElementById("level-position"),
   maxPosition: document.getElementById("max-position"),
   staffGrid: document.getElementById("staff-grid"),
+  staffManagerList: document.getElementById("staff-manager-list"),
+  staffManagerSearch: document.getElementById("staff-manager-search"),
   toast: document.getElementById("toast"),
   mobileMenu: document.getElementById("mobile-menu"),
   mainNav: document.querySelector(".main-nav")
@@ -167,6 +169,85 @@ function renderModeration() {
       '<div class="review-actions"><button class="accept-button" data-review-action="accepted" data-submission-id="' + escapeHtml(submission.id) + '">✓ Accept</button>' +
       '<button class="reject-button" data-review-action="rejected" data-submission-id="' + escapeHtml(submission.id) + '">✕ Reject</button></div></article>';
   }).join("");
+}
+
+async function loadStaffManagerProfiles() {
+  if (!elements.staffManagerList) return;
+  if (!supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin") {
+    elements.staffManagerList.innerHTML = "";
+    return;
+  }
+  elements.staffManagerList.innerHTML = '<div class="staff-empty">Loading player accounts…</div>';
+  const result = await supabaseClient
+    .from("profiles")
+    .select("id, username, display_name, role")
+    .order("username", { ascending: true })
+    .limit(250);
+  if (result.error) {
+    console.error("Could not load player accounts:", result.error);
+    elements.staffManagerList.innerHTML = '<div class="staff-empty">Could not load accounts. Please refresh and try again.</div>';
+    return;
+  }
+  renderStaffManager(result.data || []);
+}
+
+function renderStaffManager(profiles) {
+  if (!elements.staffManagerList) return;
+  const search = elements.staffManagerSearch ? elements.staffManagerSearch.value.trim().toLowerCase() : "";
+  const filtered = profiles.filter(function (profile) {
+    return [profile.username, profile.display_name, profile.role].some(function (value) {
+      return String(value || "").toLowerCase().includes(search);
+    });
+  });
+  if (!filtered.length) {
+    elements.staffManagerList.innerHTML = '<div class="staff-empty">No matching player accounts found.</div>';
+    return;
+  }
+  elements.staffManagerList.innerHTML = filtered.map(function (profile) {
+    const name = profile.display_name || profile.username;
+    const isSelf = profile.id === currentUser.id;
+    return '<article class="staff-manager-row"><div class="staff-manager-person"><div class="staff-avatar">' +
+      escapeHtml(name.charAt(0).toUpperCase()) + '</div><div><b>' + escapeHtml(name) + '</b><span>@' +
+      escapeHtml(profile.username) + (isSelf ? ' · YOU' : '') + '</span></div></div>' +
+      '<label class="staff-role-control"><span class="sr-only">Role for ' + escapeHtml(profile.username) + '</span>' +
+      '<select class="text-input staff-role-select" data-staff-user="' + escapeHtml(profile.id) + '">' +
+      ['player','helper','moderator','admin'].map(function (role) {
+        return '<option value="' + role + '"' + (profile.role === role ? ' selected' : '') + '>' +
+          role.charAt(0).toUpperCase() + role.slice(1) + '</option>';
+      }).join("") + '</select></label></article>';
+  }).join("");
+}
+
+async function changeStaffRole(userId, role, select) {
+  if (!supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin") {
+    showToast("Only administrators can manage staff.");
+    return;
+  }
+  if (!["player","helper","moderator","admin"].includes(role)) return;
+  const previous = select.dataset.previousRole || select.value;
+  select.disabled = true;
+  try {
+    const result = await supabaseClient.rpc("admin_set_profile_role", {
+      target_user_id: userId,
+      new_role: role
+    });
+    if (result.error) throw result.error;
+    showToast("Account role updated to " + role + ".");
+    await loadStaffProfiles();
+    await loadStaffManagerProfiles();
+    if (userId === currentUser.id) {
+      const refreshed = await supabaseClient.from("profiles").select("id, username, display_name, role").eq("id", currentUser.id).single();
+      if (refreshed.error) throw refreshed.error;
+      currentProfile = refreshed.data;
+      renderAccountDetails();
+      syncRoleVisibility();
+    }
+  } catch (error) {
+    console.error("Staff role update failed:", error);
+    showToast(error.message || "Could not update this account's role.");
+    select.value = previous;
+    select.disabled = false;
+  }
 }
 
 function renderStaff() {
@@ -493,8 +574,10 @@ function canModerate() {
 
 function syncRoleVisibility() {
   document.querySelectorAll("[data-staff-only]").forEach(function (element) {
-    // Without Supabase configured this remains a local-only UI demo.
     element.hidden = !supabaseClient || !currentUser || !canModerate();
+  });
+  document.querySelectorAll("[data-admin-only]").forEach(function (element) {
+    element.hidden = !supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin";
   });
 }
 
@@ -593,7 +676,9 @@ async function syncAccountState(user) {
   if (currentUser) renderAccountDetails();
   const submitAccountName = document.getElementById("submission-account-name");
   if (submitAccountName) submitAccountName.textContent = currentProfile ? "@" + currentProfile.username : "Sign in to submit a run";
+  syncRoleVisibility();
   await loadStaffProfiles();
+  await loadStaffManagerProfiles();
   await loadRunSubmissions();
 }
 
@@ -781,3 +866,20 @@ document.getElementById("sign-out-button").addEventListener("click", async funct
 
 refreshUI();
 initializeAuth();
+
+if (elements.staffManagerSearch) {
+  elements.staffManagerSearch.addEventListener("input", function () {
+    loadStaffManagerProfiles();
+  });
+}
+if (elements.staffManagerList) {
+  elements.staffManagerList.addEventListener("focusin", function (event) {
+    const select = event.target.closest("[data-staff-user]");
+    if (select) select.dataset.previousRole = select.value;
+  });
+  elements.staffManagerList.addEventListener("change", function (event) {
+    const select = event.target.closest("[data-staff-user]");
+    if (!select) return;
+    changeStaffRole(select.dataset.staffUser, select.value, select);
+  });
+}
