@@ -55,7 +55,8 @@ const elements = {
   addLevelForm: document.getElementById("add-level-form"),
   levelPosition: document.getElementById("level-position"),
   maxPosition: document.getElementById("max-position"),
-  staffGrid: document.getElementById("staff-grid"),\n  addLevelButton: document.getElementById("add-level-button"),
+  staffGrid: document.getElementById("staff-grid"),
+  addLevelButton: document.getElementById("add-level-button"),
   staffManagerList: document.getElementById("staff-manager-list"),
   staffManagerSearch: document.getElementById("staff-manager-search"),
   toast: document.getElementById("toast"),
@@ -482,14 +483,22 @@ document.querySelectorAll("[data-view]").forEach(function (button) {
 });
 elements.search.addEventListener("input", renderLeaderboard);
 elements.filter.addEventListener("change", renderLeaderboard);
-document.getElementById("add-level-button").addEventListener("click", openAddLevelDialog);\nelements.leaderboardBody.addEventListener("click", function (event) {\n  const button = event.target.closest("[data-delete-level]");\n  if (button) deleteLevel(button.dataset.deleteLevel);\n});
+document.getElementById("add-level-button").addEventListener("click", openAddLevelDialog);
+elements.leaderboardBody.addEventListener("click", function (event) {
+  const button = event.target.closest("[data-delete-level]");
+  if (button) deleteLevel(button.dataset.deleteLevel);
+});
 document.getElementById("close-dialog").addEventListener("click", function () { elements.addLevelDialog.close(); });
 document.getElementById("cancel-add-level").addEventListener("click", function () { elements.addLevelDialog.close(); });
 
 elements.addLevelForm.addEventListener("submit", async function (event) {
   event.preventDefault();
   const formData = new FormData(elements.addLevelForm);
-  const submitButton = elements.addLevelForm.querySelector('button[type="submit"]');\n  submitButton.disabled = true;\n  const inserted = await insertLevel(formData);\n  submitButton.disabled = false;\n  if (!inserted) return;
+  const submitButton = elements.addLevelForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  const inserted = await insertLevel(formData);
+  submitButton.disabled = false;
+  if (!inserted) return;
   elements.addLevelForm.reset();
   elements.addLevelDialog.close();
   showToast("Level added to the shared leaderboard. Lower ranks moved down.");
@@ -631,6 +640,8 @@ function syncRoleVisibility() {
   document.querySelectorAll("[data-admin-only]").forEach(function (element) {
     element.hidden = !supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin";
   });
+  if (elements.addLevelButton) elements.addLevelButton.hidden = !supabaseClient || !currentUser || !canModerate();
+  if (elements.leaderboardBody) renderLeaderboard();
 }
 
 function syncAccountHeader() {
@@ -729,6 +740,7 @@ async function syncAccountState(user) {
   const submitAccountName = document.getElementById("submission-account-name");
   if (submitAccountName) submitAccountName.textContent = currentProfile ? "@" + currentProfile.username : "Sign in to submit a run";
   syncRoleVisibility();
+  await loadLevels();
   await loadStaffProfiles();
   await loadStaffManagerProfiles();
   await loadRunSubmissions();
@@ -778,6 +790,7 @@ async function initializeAuth() {
   if (!hasSupabaseConfig() || !window.supabase || !window.supabase.createClient) {
     console.info("Supabase account system is waiting for supabase-config.js.");
     syncAccountHeader();
+    await loadLevels();
     await loadStaffProfiles();
     await loadRunSubmissions();
     return;
