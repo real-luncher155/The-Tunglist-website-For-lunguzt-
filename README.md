@@ -18,7 +18,7 @@ The account system is prepared for Supabase Auth:
 ## Connect Supabase
 
 1. Create a Supabase project at https://supabase.com/.
-2. Open **Project Settings -> API** and copy your Project URL and publishable key (the legacy anon key also works).
+2. Open your project's **Connect** dialog (or **Project Settings -> API Keys**) and copy your Project URL and publishable key. Use the publishable key that starts with `sb_publishable_`; do not use the secret key.
 3. Copy \`supabase-config.example.js\` to a new file named \`supabase-config.js\`.
 4. Put your Project URL in \`url\` and your publishable/anon key in \`anonKey\`.
 5. Do **not** put a service_role or secret key in browser code. The publishable/anon key is designed for public clients; database access must be protected by RLS.
