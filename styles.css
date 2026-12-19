@@ -197,3 +197,22 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
 .player-stats-caption{margin:17px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
 @media(max-width:760px){.player-stats-layout{grid-template-columns:1fr}.player-stats-detail{position:static}.stats-overview-card{padding:14px}.stats-overview-card b{font-size:21px}}
 @media(max-width:520px){.stats-overview{gap:8px}.stats-overview-card span{font-size:7px}.player-stat-row{padding:11px 12px;gap:8px}}
+
+/* Moderator level reordering controls */
+.table-head,.level-row{grid-template-columns:58px minmax(135px,1.4fr) minmax(85px,.75fr) minmax(90px,1fr) minmax(90px,1fr) 58px 78px;gap:10px}
+.level-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}
+.level-action-button{width:23px;height:26px;padding:0;display:grid;place-items:center;border:1px solid var(--line-strong);background:rgba(255,255,255,.025);color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
+.level-action-button:hover:not(:disabled){border-color:rgba(215,255,84,.4);background:rgba(215,255,84,.08);color:var(--acid)}
+.level-action-button.delete{border-color:rgba(255,107,133,.25);background:rgba(255,107,133,.06);color:var(--danger);font-size:17px}
+.level-action-button.delete:hover:not(:disabled){background:rgba(255,107,133,.16)}
+.level-action-button:disabled{opacity:.25;cursor:not-allowed}
+@media(max-width:1000px){.table-head,.level-row{grid-template-columns:48px minmax(120px,1.35fr) minmax(75px,.8fr) minmax(72px,1fr) minmax(72px,1fr) 48px 75px;gap:7px;padding-left:9px;padding-right:9px}}
+@media(max-width:760px){.table-head,.level-row{grid-template-columns:40px minmax(95px,1.2fr) 60px minmax(60px,.8fr) minmax(60px,.8fr) 45px 70px;gap:6px;padding-left:8px;padding-right:8px}.level-action-button{width:21px}}
+@media(max-width:520px){.table-head,.level-row{grid-template-columns:28px minmax(75px,1fr) 48px 38px 66px;gap:4px;padding-left:7px;padding-right:7px}.level-action-button{width:19px;height:24px}.level-actions{gap:2px}}
+/* Safe, preset-based public profile avatars and accents */
+.account-avatar,.staff-avatar,.player-detail-avatar,.player-stat-avatar{background:color-mix(in srgb,var(--profile-accent,#a78bfa) 16%,transparent);border:1px solid color-mix(in srgb,var(--profile-accent,#a78bfa) 38%,transparent);color:var(--profile-accent,#a78bfa)}
+.player-stat-row{grid-template-columns:30px 34px minmax(0,1fr) auto}
+.player-stat-avatar{width:32px;height:32px;display:grid;place-items:center;font-size:15px}
+.profile-customization-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.profile-customization-grid .text-input{width:100%}
+@media(max-width:520px){.profile-customization-grid{grid-template-columns:1fr}}
