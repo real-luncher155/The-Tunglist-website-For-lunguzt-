@@ -232,3 +232,38 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
 .profile-run-main .video-link{font-size:9px}
 .profile-run-row .run-status{white-space:nowrap}
 @media(max-width:520px){.profile-run-row{align-items:flex-start;flex-direction:column}.profile-run-row .run-status{align-self:flex-start}}
+
+
+/* Accepted records can be revoked by staff */
+.moderation-group{display:flex;flex-direction:column;gap:10px;margin-bottom:26px}
+.moderation-group-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.moderation-group-heading h3{margin:0;font-size:13px}
+.moderation-group-heading>span{font:10px var(--mono);color:var(--muted-2)}
+.moderation-group-hint{margin:-1px 0 4px;color:var(--muted);font-size:10px;line-height:1.55}
+.accepted-review-group .review-card{border-color:rgba(119,230,178,.15)}
+.accepted-review-group .review-actions{min-width:150px}
+
+/* Player management and account restrictions */
+.account-restriction-notice{margin:0 0 22px;padding:14px 17px;border:1px solid var(--line-strong);font-size:11px;line-height:1.6}
+.account-restriction-notice.is-ban{border-color:rgba(255,107,133,.4);background:rgba(255,107,133,.08);color:#ff9eae}
+.account-restriction-notice.is-timeout{border-color:rgba(255,192,93,.35);background:rgba(255,192,93,.07);color:#ffd18b}
+.name-lock-notice{color:var(--muted)}
+.player-management-list{display:flex;flex-direction:column;gap:9px}
+.player-management-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 16px;border:1px solid var(--line);background:var(--panel)}
+.player-management-person{display:flex;align-items:center;gap:12px;min-width:0}
+.player-management-person>div:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.player-management-person b{font-size:11px;overflow-wrap:anywhere}
+.player-management-person>div:last-child>span{font:8px var(--mono);color:var(--muted-2);overflow-wrap:anywhere}
+.player-management-avatar{width:34px;height:34px;display:grid;place-items:center;flex:0 0 auto;background:color-mix(in srgb,var(--profile-accent) 15%,transparent);border:1px solid color-mix(in srgb,var(--profile-accent) 35%,transparent);font-size:16px}
+.player-sanction-state{font:8px var(--mono);letter-spacing:.04em}
+.player-sanction-state.is-clear{color:var(--success)}
+.player-sanction-state.is-banned{color:var(--danger)}
+.player-sanction-state.is-timed-out{color:#ffc05d}
+.player-management-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.player-action-button{padding:8px 10px;border:1px solid var(--line-strong);background:rgba(255,255,255,.025);color:var(--text);font:8px var(--mono);cursor:pointer}
+.player-action-button:hover:not(:disabled){background:rgba(255,255,255,.07)}
+.player-action-button.ban{border-color:rgba(255,107,133,.3);color:var(--danger)}
+.player-action-button.timeout{border-color:rgba(255,192,93,.3);color:#ffc05d}
+.player-action-button.lift{border-color:rgba(119,230,178,.3);color:var(--success)}
+.player-action-button:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:680px){.player-management-row{align-items:flex-start;flex-direction:column}.player-management-actions{justify-content:flex-start}.accepted-review-group .review-actions{min-width:0}}
