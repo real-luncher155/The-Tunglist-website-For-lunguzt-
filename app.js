@@ -411,7 +411,7 @@ async function loadSelectedProfileRuns(userId) {
   selectedProfileRunsError = null;
 
   const result = await supabaseClient
-    .from("run_submissions")
+    .from("public_player_runs")
     .select("user_id, level_name, video_url, status, created_at")
     .eq("user_id", userId)
     .in("status", ["pending", "accepted"])
