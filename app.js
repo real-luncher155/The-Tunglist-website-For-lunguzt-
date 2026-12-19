@@ -314,7 +314,7 @@ async function changeStaffRole(userId, role, select) {
     await loadStaffProfiles();
     await loadStaffManagerProfiles();
     if (userId === currentUser.id) {
-      const refreshed = await supabaseClient.from("profiles").select("id, username, display_name, role, avatar_emoji, avatar_color").eq("id", currentUser.id).single();
+      const refreshed = await supabaseClient.from("profiles").select("id, username, display_name, role, avatar_emoji, avatar_color, name_locked").eq("id", currentUser.id).single();
       if (refreshed.error) throw refreshed.error;
       currentProfile = refreshed.data;
       renderAccountDetails();
@@ -397,7 +397,7 @@ function renderPlayerManagement() {
     const moderatorProtected = currentProfile.role !== "admin" && ["admin", "moderator"].includes(profile.role);
     const canSanctionTarget = !isSelf && !isAdminTarget && !moderatorProtected;
     const actionButtons = sanction && (isBanned || timeoutActive)
-      ? '<button class="player-action-button lift" type="button" data-player-action="lift" data-player-id="' + escapeHtml(profile.id) + '">Lift restriction</button>'
+      ? '<button class="player-action-button lift" type="button" data-player-action="lift" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Lift restriction</button>'
       : '<button class="player-action-button timeout" type="button" data-player-action="timeout" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Timeout</button>' +
         '<button class="player-action-button ban" type="button" data-player-action="ban" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Ban</button>';
     const renameDisabled = currentProfile.role !== "admin" && ["admin", "moderator"].includes(profile.role);
