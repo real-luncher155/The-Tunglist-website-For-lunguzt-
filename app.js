@@ -17,6 +17,11 @@ const starterLevels = [
 let staffMembers = [];
 let playerStats = [];
 let selectedPlayerId = null;
+let selectedProfileRuns = [];
+let selectedProfileRunsUserId = null;
+let selectedProfileRunsLoading = false;
+let selectedProfileRunsError = null;
+let selectedProfileRunsRequest = 0;
 
 function readStorage(key, fallback) {
   try {
@@ -384,13 +389,71 @@ function renderPlayerStats(message) {
   }
 
   const selectedName = selectedPlayer.display_name || selectedPlayer.username;
+  if (selectedProfileRunsUserId !== selectedPlayer.id) {
+    loadSelectedProfileRuns(selectedPlayer.id);
+  }
   elements.statsDetail.innerHTML =
     '<div class="player-detail-top">' + profileAvatarMarkup(selectedPlayer, "player-detail-avatar") +
     '<div><h3>' + escapeHtml(selectedName) + '</h3><span>@' + escapeHtml(selectedPlayer.username) + '</span></div></div>' +
     '<div class="player-total-score"><strong>' + Number(selectedPlayer.total_points || 0).toLocaleString() + '</strong><span>LIST POINTS</span></div>' +
     '<div class="player-detail-metrics"><div><b>' + Number(selectedPlayer.completed_levels || 0).toLocaleString() + '</b><span>LEVELS BEATEN</span></div>' +
     '<div><b>#' + (playerStats.findIndex(function (player) { return player.id === selectedPlayer.id; }) + 1) + '</b><span>PLAYER RANK</span></div></div>' +
-    '<p class="player-stats-caption">Points are awarded for accepted completions only. Each listed level counts once per player.</p>';
+    '<p class="player-stats-caption">Points are awarded for accepted completions only. Each listed level counts once per player.</p>' +
+    '<section class="player-profile-runs"><div class="profile-runs-heading"><div><h4>Public records</h4><p>Runs awaiting review and accepted completions.</p></div><span>PLAYER HISTORY</span></div>' +
+    '<div class="profile-run-list">' + renderPublicProfileRuns() + '</div></section>';
+}
+
+async function loadSelectedProfileRuns(userId) {
+  if (!supabaseClient) return;
+  const requestNumber = ++selectedProfileRunsRequest;
+  selectedProfileRunsUserId = userId;
+  selectedProfileRunsLoading = true;
+  selectedProfileRunsError = null;
+
+  const result = await supabaseClient
+    .from("run_submissions")
+    .select("user_id, level_name, video_url, status, created_at")
+    .eq("user_id", userId)
+    .in("status", ["pending", "accepted"])
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (requestNumber !== selectedProfileRunsRequest || selectedProfileRunsUserId !== userId) return;
+
+  selectedProfileRunsLoading = false;
+  if (result.error) {
+    console.error("Could not load public profile runs:", result.error);
+    selectedProfileRuns = [];
+    selectedProfileRunsError = "Could not load this player's public records.";
+  } else {
+    selectedProfileRuns = result.data || [];
+    selectedProfileRunsError = null;
+  }
+
+  if (selectedPlayerId === userId) renderPlayerStats();
+}
+
+function renderPublicProfileRuns() {
+  if (selectedProfileRunsLoading) {
+    return '<div class="empty-state">Loading public records…</div>';
+  }
+  if (selectedProfileRunsError) {
+    return '<div class="empty-state">' + escapeHtml(selectedProfileRunsError) + '</div>';
+  }
+  if (selectedProfileRuns.length === 0) {
+    return '<div class="empty-state">No public runs yet. Pending submissions and accepted completions will appear here.</div>';
+  }
+
+  const labels = { pending: "Pending", accepted: "Accepted" };
+  return selectedProfileRuns.map(function (run) {
+    const proofUrl = safeHttpsUrl(run.video_url);
+    const proof = proofUrl
+      ? '<a class="video-link" href="' + escapeHtml(proofUrl) + '" target="_blank" rel="noopener noreferrer">View proof ↗</a>'
+      : '';
+    return '<article class="profile-run-row"><div class="profile-run-main"><b>' + escapeHtml(run.level_name) + '</b>' +
+      '<span>' + escapeHtml(new Date(run.created_at).toLocaleDateString()) + '</span>' + proof + '</div>' +
+      '<span class="run-status status-' + escapeHtml(run.status) + '">' + escapeHtml(labels[run.status] || run.status) + '</span></article>';
+  }).join("");
 }
 
 function canModerate() {
@@ -712,6 +775,9 @@ elements.submissionForm.addEventListener("submit", async function (event) {
     if (result.error) throw result.error;
     elements.submissionForm.reset();
     await loadRunSubmissions();
+    if (selectedPlayerId === currentUser.id) {
+      await loadSelectedProfileRuns(currentUser.id);
+    }
     showToast("Your run was submitted and is waiting for moderator review.");
   } catch (error) {
     console.error("Run submission failed:", error);
@@ -746,6 +812,10 @@ elements.moderationList.addEventListener("click", async function (event) {
     if (result.error) throw result.error;
     if (!result.data) throw new Error("This submission was already reviewed or you do not have permission.");
     await loadRunSubmissions();
+    await loadPlayerStats();
+    if (selectedPlayerId) {
+      await loadSelectedProfileRuns(selectedPlayerId);
+    }
     showToast(status === "accepted" ? "Run accepted." : "Run rejected.");
   } catch (error) {
     console.error("Review action failed:", error);
