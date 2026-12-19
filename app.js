@@ -104,7 +104,7 @@ function renderLeaderboard() {
   const visibleLevels = levels
     .map(function (level, index) { return { ...level, position: index + 1 }; })
     .filter(function (level) {
-      const matchesSearch = [level.name, level.creator, level.verifier].some(function (value) {
+      const matchesSearch = [level.name, level.gd_id, level.creator, level.verifier].some(function (value) {
         return String(value).toLowerCase().includes(searchTerm);
       });
       const matchesFilter = filter === "all" || (filter === "top10" && level.position <= 10) || (filter === "top25" && level.position <= 25);
@@ -124,6 +124,7 @@ function renderLeaderboard() {
     return '<article class="level-row">' +
       '<div class="rank-cell ' + rankClass + '">#' + level.position + '</div>' +
       '<div class="level-name-wrap"><span class="level-title">' + escapeHtml(level.name) + '</span><span class="level-subtitle">EXTREME DEMON</span></div>' +
+      '<span class="level-id">' + escapeHtml(level.gd_id || "—") + '</span>' +
       '<span class="table-person creator">' + escapeHtml(level.creator) + '</span>' +
       '<span class="table-person verifier">' + escapeHtml(level.verifier) + '</span>' +
       '<span class="points">' + escapeHtml(level.points || 0) + '</span>' + deleteControl + '</article>';
@@ -380,7 +381,7 @@ async function loadLevels() {
 
   const result = await supabaseClient
     .from("list_levels")
-    .select("id, name, creator, verifier, position, points")
+    .select("id, gd_id, name, creator, verifier, position, points")
     .order("position", { ascending: true });
 
   if (result.error) {
@@ -408,11 +409,16 @@ async function insertLevel(formData) {
 
   const position = Number(formData.get("position"));
   const name = String(formData.get("levelName") || "").trim();
+  const gdId = String(formData.get("gdId") || "").trim();
   const creator = String(formData.get("creator") || "").trim();
   const verifier = String(formData.get("verifier") || "").trim();
 
-  if (!name || !creator || !verifier) {
-    showToast("Please fill in all level details.");
+  if (!name || !gdId || !creator || !verifier) {
+    showToast("Please fill in the level ID, name, creator and verifier.");
+    return false;
+  }
+  if (!/^[0-9]{1,20}$/.test(gdId)) {
+    showToast("Geometry Dash level ID must contain digits only (up to 20 digits).");
     return false;
   }
   if (!Number.isInteger(position) || position < 1 || position > levels.length + 1) {
@@ -424,7 +430,8 @@ async function insertLevel(formData) {
     p_level_name: name,
     p_creator: creator,
     p_verifier: verifier,
-    p_position: position
+    p_position: position,
+    p_gd_id: gdId
   });
 
   if (result.error) {
