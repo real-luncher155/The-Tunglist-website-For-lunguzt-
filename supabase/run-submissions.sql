@@ -66,17 +66,12 @@ for each row when (old.status is distinct from new.status) execute function priv
 comment on table public.run_submissions is 'Player run proofs submitted for Tunglist moderator review. Access is enforced by RLS.';
 
 
--- Public profile history: expose only the fields needed to display runs.
--- Rejection details, player notes and moderator metadata remain private.
-grant select (user_id, level_name, video_url, status, created_at)
-  on table public.run_submissions to anon;
+-- Public profile history is exposed through a narrow view, not the source table.
+-- The view contains no notes or moderator review metadata.
+create or replace view public.public_player_runs as
+select user_id, level_name, video_url, status, created_at
+from public.run_submissions
+where status in ('pending', 'accepted');
 
-drop policy if exists "Public can read pending and accepted runs" on public.run_submissions;
-create policy "Public can read pending and accepted runs"
-  on public.run_submissions
-  for select
-  to anon, authenticated
-  using (status in ('pending', 'accepted'));
-
-comment on policy "Public can read pending and accepted runs" on public.run_submissions
-  is 'Allows public profile history to show pending and accepted submissions only.';
+revoke all on table public.public_player_runs from public, anon, authenticated;
+grant select on table public.public_player_runs to anon, authenticated;
