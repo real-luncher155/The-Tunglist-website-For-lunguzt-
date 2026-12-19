@@ -27,7 +27,6 @@
       <button class="nav-link" data-view="staff">Staff</button>
       <button class="nav-link" data-view="moderation" data-staff-only hidden>Moderation <span class="nav-count" id="nav-pending-count">0</span></button>
       <button class="nav-link" data-view="staff-management" data-admin-only hidden>Staff management</button>
-      <button class="nav-link" data-view="staff-management" data-admin-only hidden>Staff management</button>
     </nav>
     <div class="header-right">
       <span class="online-indicator"><i></i> COMMUNITY LIST</span>
@@ -55,7 +54,7 @@
         <div class="art-label art-label-bottom">NO SHORTCUTS. JUST SKILL.</div>
         <div class="art-cross cross-one"></div><div class="art-cross cross-two"></div>
       </div>
-      <div class="hero-footnote"><span class="pulse-dot"></span> INDEPENDENT COMMUNITY PROJECT <span class="footnote-divider">/</span> <span class="demo-label">PREVIEW DATA</span></div>
+      <div class="hero-footnote"><span class="pulse-dot"></span> INDEPENDENT COMMUNITY PROJECT <span class="footnote-divider">/</span> <span class="demo-label">LIVE COMMUNITY LIST</span></div>
     </section>
 
     <section class="stats-strip" aria-label="List statistics">
@@ -80,7 +79,7 @@
             <div class="table-head"><span>RANK</span><span>LEVEL</span><span>CREATOR</span><span>VERIFIER</span><span class="points-heading">POINTS</span></div>
             <div id="leaderboard-body" aria-live="polite"></div>
           </div>
-          <p class="list-footnote"><span class="tiny-star">✳</span> Positions are managed by the list team. This prototype uses example data.</p>
+          <p class="list-footnote"><span class="tiny-star">✳</span> Positions are managed by the list team. Changes are shared with the community.</p>
         </div>
         <aside class="list-sidebar">
           <div class="side-card list-status-card">
@@ -213,7 +212,7 @@
       <label class="field-label" for="level-position">INSERT AT POSITION</label><input class="text-input" id="level-position" name="position" type="number" min="1" value="1" required>
       <p class="field-hint">Enter a number from 1 to <span id="max-position">1</span>. Use the last position to add the level at the bottom.</p>
       <div class="modal-actions"><button type="button" class="secondary-button" id="cancel-add-level">Cancel</button><button type="submit" class="primary-button">Insert level <span>↗</span></button></div>
-      <p class="form-disclaimer">This is a local demo tool, not a secure moderator-only action.</p>
+      <p class="form-disclaimer">Only list moderators and administrators can add levels. Changes are saved for everyone.</p>
     </form>
   </dialog>
 
