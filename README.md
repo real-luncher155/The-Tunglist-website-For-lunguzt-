@@ -43,6 +43,16 @@ Run proofs are submitted by signed-in players as HTTPS video links. Each record 
 
 Apply `supabase/run-submissions.sql` in the Supabase SQL Editor if the migration has not already been applied. For an existing installation, apply `supabase/public-player-runs.sql` to enable public profile history. The schema grants access explicitly because automatic Data API grants are disabled. Direct video uploads are not included yet; this version stores public HTTPS video links.
 
+## Player moderation tools
+
+Moderators and administrators can review pending runs and revoke previously accepted runs. Rejected runs are removed from public profile history, and the points triggers recalculate the player's score automatically.
+
+The Player management page lets staff rename a player's username and display name, apply a permanent site ban, apply a temporary run-submission timeout (1–720 hours), or lift a restriction. Staff-assigned names are locked against owner edits until staff changes them again.
+
+Apply `supabase/player-moderation.sql` after the existing account, leaderboard, submissions, player-stats and public-player-runs SQL.
+
+The `manage-player` Edge Function uses Supabase's server-side secret key to call the Auth Admin API for real bans. Its code is in `supabase/functions/manage-player/index.ts`. It must be deployed with JWT gateway verification disabled because this project uses a publishable `sb_publishable_` key; the function manually checks the publishable app key and verifies the caller's access token against Supabase Auth before it performs any privileged action. Secret keys are read only from the Edge Function's built-in environment variables and are never committed to the repository or sent to the browser. The function itself enforces admin/moderator roles and protects administrator accounts from bans/timeouts.
+
 ## Important limitations
 
 **The full list is not production-ready yet.** The leaderboard, level edits, run submissions and moderator decisions are database-backed. Direct video uploads, notifications, and a complete audit/history interface are future improvements.
