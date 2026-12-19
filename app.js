@@ -559,10 +559,17 @@ authElements.authForm.addEventListener("submit", async function (event) {
       }
       if (password.length < 8) throw new Error("Your password must be at least 8 characters.");
 
+      // Send email confirmation links back to the currently hosted site.
+      // This is important for GitHub Pages, where the project lives in a subfolder.
+      const emailRedirectTo = new URL("./", window.location.href).toString();
+
       const result = await supabaseClient.auth.signUp({
         email: email,
         password: password,
-        options: { data: { username: username, display_name: username } }
+        options: {
+          emailRedirectTo: emailRedirectTo,
+          data: { username: username, display_name: username }
+        }
       });
       if (result.error) throw result.error;
 
