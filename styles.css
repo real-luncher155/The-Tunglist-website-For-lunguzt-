@@ -147,3 +147,6 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
 .delete-level-button:hover{background:rgba(255,107,133,.16);opacity:1}
 .delete-level-button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:760px){.table-head,.level-row{grid-template-columns:42px minmax(110px,1.4fr) minmax(65px,1fr) minmax(65px,1fr) 45px auto;gap:7px;padding-left:9px;padding-right:9px}.delete-level-button{width:23px;height:23px}}
+
+.table-head{grid-template-columns:63px minmax(150px,1.6fr) minmax(90px,1fr) minmax(90px,1fr) 62px 26px}
+@media(max-width:760px){.table-head{grid-template-columns:42px minmax(110px,1.4fr) minmax(65px,1fr) minmax(65px,1fr) 45px 23px}}
