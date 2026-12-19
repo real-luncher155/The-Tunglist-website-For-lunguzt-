@@ -80,7 +80,7 @@
             <div class="table-head"><span>RANK</span><span>LEVEL</span><span>ID</span><span>CREATOR</span><span>VERIFIER</span><span class="points-heading">POINTS</span><span></span></div>
             <div id="leaderboard-body" aria-live="polite"></div>
           </div>
-          <p class="list-footnote"><span class="tiny-star">✳</span> Positions are managed by the list team. Changes are shared with the community.</p>
+          <p class="list-footnote"><span class="tiny-star">✳</span> The list team can reorder levels. Player points always follow each level's current position.</p>
         </div>
         <aside class="list-sidebar">
           <div class="side-card list-status-card">
@@ -196,6 +196,33 @@
           <p class="field-hint">3–24 characters. Letters, numbers and underscores only.</p>
           <label class="field-label" for="profile-display-name">DISPLAY NAME</label>
           <input class="text-input" id="profile-display-name" name="displayName" maxlength="40" placeholder="How should we display your name?">
+          <div class="profile-customization-grid">
+            <div>
+              <label class="field-label" for="profile-avatar-emoji">AVATAR</label>
+              <select class="text-input" id="profile-avatar-emoji" name="avatarEmoji">
+                <option value="🎮">🎮 Controller</option>
+                <option value="👾">👾 Space invader</option>
+                <option value="⚡">⚡ Lightning</option>
+                <option value="🔥">🔥 Fire</option>
+                <option value="💎">💎 Gem</option>
+                <option value="🌙">🌙 Moon</option>
+                <option value="🐉">🐉 Dragon</option>
+                <option value="🌸">🌸 Flower</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="profile-avatar-color">ACCENT COLOR</label>
+              <select class="text-input" id="profile-avatar-color" name="avatarColor">
+                <option value="#a78bfa">Violet</option>
+                <option value="#d7ff54">Lime</option>
+                <option value="#62d9f5">Cyan</option>
+                <option value="#ff75ed">Pink</option>
+                <option value="#77e6b2">Mint</option>
+                <option value="#f5a65b">Orange</option>
+              </select>
+            </div>
+          </div>
+          <p class="field-hint">Your avatar appears on player stats and the staff directory.</p>
           <label class="field-label">EMAIL ADDRESS</label>
           <div class="account-readonly" id="account-email">Not signed in</div>
           <button class="primary-button form-submit" type="submit">Save profile <span>↗</span></button>
