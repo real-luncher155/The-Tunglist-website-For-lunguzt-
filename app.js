@@ -251,7 +251,7 @@ function renderModeration() {
 
 async function loadStaffManagerProfiles() {
   if (!elements.staffManagerList) return;
-  if (!supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin") {
+  if (!supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin" || isCurrentUserBanned()) {
     elements.staffManagerList.innerHTML = "";
     return;
   }
@@ -297,8 +297,8 @@ function renderStaffManager(profiles) {
 }
 
 async function changeStaffRole(userId, role, select) {
-  if (!supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin") {
-    showToast("Only administrators can manage staff.");
+  if (!supabaseClient || !currentUser || !currentProfile || currentProfile.role !== "admin" || isCurrentUserBanned()) {
+    showToast("Only active administrators can manage staff.");
     return;
   }
   if (!["player","helper","moderator","admin"].includes(role)) return;
