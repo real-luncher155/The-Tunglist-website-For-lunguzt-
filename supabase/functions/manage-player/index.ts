@@ -170,6 +170,15 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ ok: true, message: "Player restriction lifted." });
     }
 
+    const existingSanction = await adminRequest(
+      "/rest/v1/player_sanctions?user_id=eq." + encodeURIComponent(targetUserId) + "&select=sanction_type"
+    );
+    const currentlyBanned = Array.isArray(existingSanction) &&
+      existingSanction.some((row: any) => row.sanction_type === "ban");
+    if (action === "timeout" && currentlyBanned) {
+      return jsonResponse({ error: "Lift the existing ban before applying a timeout." }, 409);
+    }
+
     const reason = String(body.reason || "").trim();
     if (!reason || reason.length > 500) {
       return jsonResponse({ error: "Enter a reason (up to 500 characters)." }, 400);
