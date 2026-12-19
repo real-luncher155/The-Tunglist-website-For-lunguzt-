@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090a12">
+  <meta name="description" content="The Tunglist — a community-driven Geometry Dash demon leaderboard.">
+  <title>The Tunglist — Extreme Demon List</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="site-header">
+    <a class="brand" href="#" data-view="leaderboard" aria-label="The Tunglist home">
+      <span class="brand-mark">T</span><span class="brand-name">THE<span>TUNG</span>LIST</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <button class="nav-link is-active" data-view="leaderboard">Leaderboard</button>
+      <button class="nav-link" data-view="submit">Submit a run</button>
+      <button class="nav-link" data-view="staff">Staff</button>
+      <button class="nav-link" data-view="moderation">Moderation <span class="nav-count" id="nav-pending-count">0</span></button>
+    </nav>
+    <div class="header-right">
+      <span class="online-indicator"><i></i> COMMUNITY LIST</span>
+      <button class="header-submit" data-view="submit">Submit run <span>↗</span></button>
+    </div>
+    <button class="mobile-menu" id="mobile-menu" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+  </header>
+
+  <main class="site-main">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> GEOMETRY DASH · COMMUNITY RANKINGS</div>
+        <h1>THE EXTREME<br><span>DEMON</span> LIST<span class="hero-period">.</span></h1>
+        <p class="hero-description">A home for the hardest challenges. Explore the list, show what you've beaten, and help shape the rankings.</p>
+        <div class="hero-actions">
+          <button class="primary-button" data-view="leaderboard">Explore the list <span>↓</span></button>
+          <button class="text-button" data-view="submit">Submit your achievement <span>↗</span></button>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="art-ring ring-one"></div><div class="art-ring ring-two"></div>
+        <div class="art-core"><span>▲</span></div>
+        <div class="art-label art-label-top">THE TUNG LIST <b>001</b></div>
+        <div class="art-label art-label-bottom">NO SHORTCUTS. JUST SKILL.</div>
+        <div class="art-cross cross-one"></div><div class="art-cross cross-two"></div>
+      </div>
+      <div class="hero-footnote"><span class="pulse-dot"></span> INDEPENDENT COMMUNITY PROJECT <span class="footnote-divider">/</span> <span class="demo-label">PREVIEW DATA</span></div>
+    </section>
+
+    <section class="stats-strip" aria-label="List statistics">
+      <div class="stat-item"><span class="stat-value" id="stat-level-count">0</span><span class="stat-label">LISTED LEVELS</span></div>
+      <div class="stat-item"><span class="stat-value" id="stat-pending-count">0</span><span class="stat-label">PENDING RUNS</span></div>
+      <div class="stat-item"><span class="stat-value">EXTREME</span><span class="stat-label">DIFFICULTY RANGE</span></div>
+      <div class="stat-item stat-note"><span class="stat-value">COMMUNITY</span><span class="stat-label">BUILT BY PLAYERS</span></div>
+    </section>
+
+    <section class="view-panel is-active" id="view-leaderboard">
+      <div class="section-heading">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span> THE RANKINGS</div><h2>Leaderboard<span class="heading-dot">.</span></h2><p class="section-description">The hardest levels currently recognised by the Tunglist community.</p></div>
+        <div class="list-tools"><button class="secondary-button" id="add-level-button"><span class="button-plus">＋</span> Add a level</button></div>
+      </div>
+      <div class="leaderboard-layout">
+        <div class="leaderboard-main">
+          <div class="list-toolbar">
+            <label class="search-box"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Search levels or creators..." autocomplete="off"></label>
+            <label class="filter-label"><span>SHOW</span><select id="category-filter"><option value="all">All levels</option><option value="top10">Top 10</option><option value="top25">Top 25</option></select></label>
+          </div>
+          <div class="leaderboard-table">
+            <div class="table-head"><span>RANK</span><span>LEVEL</span><span>CREATOR</span><span>VERIFIER</span><span class="points-heading">POINTS</span></div>
+            <div id="leaderboard-body" aria-live="polite"></div>
+          </div>
+          <p class="list-footnote"><span class="tiny-star">✳</span> Positions are managed by the list team. This prototype uses example data.</p>
+        </div>
+        <aside class="list-sidebar">
+          <div class="side-card list-status-card">
+            <div class="side-card-heading"><span>LIST STATUS</span><span class="status-pill"><i></i> PREVIEW</span></div>
+            <div class="status-title">The Tunglist</div><p class="side-muted">Community extreme demon rankings.</p>
+            <div class="side-divider"></div>
+            <div class="side-meta-row"><span>LIST VERSION</span><b>0.1.0</b></div>
+            <div class="side-meta-row"><span>DATA SOURCE</span><b>LOCAL DEMO</b></div>
+            <div class="side-meta-row"><span>RUN REVIEWS</span><b>MANUAL</b></div>
+          </div>
+          <div class="side-card rules-card">
+            <div class="rules-icon">✳</div><div class="rules-content"><h3>Want to get on the list?</h3><p>Beat a listed level and send the moderators your video proof.</p><button class="inline-link" data-view="submit">Submit a run <span>↗</span></button></div>
+          </div>
+          <div class="side-quote"><span class="quote-mark">“</span><p>Every frame counts.<br>Every click matters.</p><span class="quote-caption">THE TUNGLIST</span></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view-panel" id="view-submit">
+      <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> PROVE YOURSELF</div><h2>Submit a run<span class="heading-dot">.</span></h2><p class="section-description">Send a completion to the list moderators for review.</p></div></div>
+      <div class="form-layout">
+        <form class="content-card submission-form" id="submission-form">
+          <div class="form-card-heading"><span class="step-number">01</span><div><h3>Your achievement</h3><p>Tell us what you completed.</p></div></div>
+          <label class="field-label" for="player-name">PLAYER USERNAME</label><input class="text-input" id="player-name" name="playerName" maxlength="32" placeholder="Your Geometry Dash username" required>
+          <label class="field-label" for="submission-level">COMPLETED LEVEL</label><select class="text-input" id="submission-level" name="levelId" required></select>
+          <label class="field-label" for="video-url">VIDEO PROOF URL</label><input class="text-input" id="video-url" name="videoUrl" type="url" placeholder="https://youtu.be/..." required>
+          <p class="field-hint">Use a publicly accessible video link. Direct video uploads will be added with the backend.</p>
+          <label class="field-label" for="submission-notes">NOTES <span class="optional-label">OPTIONAL</span></label><textarea class="text-input textarea-input" id="submission-notes" name="notes" maxlength="500" rows="4" placeholder="Anything the moderators should know?"></textarea>
+          <button class="primary-button form-submit" type="submit">Send for review <span>↗</span></button>
+          <p class="form-disclaimer">Demo only: submissions are saved in this browser, not sent to a live moderation team.</p>
+        </form>
+        <aside class="content-card process-card">
+          <div class="eyebrow"><span class="eyebrow-line"></span> WHAT HAPPENS NEXT?</div><h3>From submission<br>to verification.</h3>
+          <div class="process-step"><span>01</span><div><b>Submit your proof</b><p>Provide your player name, the level and a video.</p></div></div>
+          <div class="process-step"><span>02</span><div><b>Moderator review</b><p>A list moderator checks the footage and submission details.</p></div></div>
+          <div class="process-step"><span>03</span><div><b>Decision</b><p>You'll see whether the run was accepted or rejected.</p></div></div>
+          <div class="process-note"><span>ⓘ</span><p>Make sure your video is viewable and clearly shows the completion.</p></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view-panel" id="view-moderation">
+      <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> STAFF WORKSPACE</div><h2>Run reviews<span class="heading-dot">.</span></h2><p class="section-description">Review player submissions and record a decision.</p></div><div class="review-total"><span id="pending-count">0</span><small>PENDING</small></div></div>
+      <div class="prototype-warning"><span>⚠</span><p><b>Prototype moderation panel.</b> There is no login or permission checking yet. Anyone who opens this demo can review submissions. We'll secure this with Supabase roles before launch.</p></div>
+      <div class="moderation-list" id="moderation-list"></div>
+    </section>
+
+    <section class="view-panel" id="view-staff">
+      <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> THE PEOPLE BEHIND THE LIST</div><h2>Our staff<span class="heading-dot">.</span></h2><p class="section-description">The community members keeping the list running.</p></div></div>
+      <div class="staff-intro"><div class="staff-emblem">T</div><div><b>A community effort.</b><p>List decisions, run reviews and community support are handled by the team.</p></div></div>
+      <div class="staff-grid" id="staff-grid"></div>
+      <p class="list-footnote staff-footnote">These are example profiles for the first UI prototype. Staff management will be connected to the database later.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="footer-brand" href="#" data-view="leaderboard">THE<span>TUNG</span>LIST</a>
+    <p>Made for the Geometry Dash community. <span>Not affiliated with RobTop Games.</span></p>
+    <span class="footer-version">BUILD 0.1.0</span>
+  </footer>
+
+  <dialog class="modal" id="add-level-dialog">
+    <form class="modal-card" id="add-level-form">
+      <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> LIST MANAGEMENT</div><h2>Add a level<span class="heading-dot">.</span></h2></div><button type="button" class="modal-close" id="close-dialog" aria-label="Close dialog">×</button></div>
+      <p class="modal-description">Choose where the level belongs. Every level at that position and below will automatically move down one spot.</p>
+      <label class="field-label" for="level-name">LEVEL NAME</label><input class="text-input" id="level-name" name="levelName" maxlength="80" placeholder="e.g. Acheron" required>
+      <div class="two-fields"><div><label class="field-label" for="level-creator">CREATOR</label><input class="text-input" id="level-creator" name="creator" maxlength="50" placeholder="Creator name" required></div><div><label class="field-label" for="level-verifier">VERIFIER</label><input class="text-input" id="level-verifier" name="verifier" maxlength="50" placeholder="Verifier name" required></div></div>
+      <label class="field-label" for="level-position">INSERT AT POSITION</label><input class="text-input" id="level-position" name="position" type="number" min="1" value="1" required>
+      <p class="field-hint">Enter a number from 1 to <span id="max-position">1</span>. Use the last position to add the level at the bottom.</p>
+      <div class="modal-actions"><button type="button" class="secondary-button" id="cancel-add-level">Cancel</button><button type="submit" class="primary-button">Insert level <span>↗</span></button></div>
+      <p class="form-disclaimer">This is a local demo tool, not a secure moderator-only action.</p>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
