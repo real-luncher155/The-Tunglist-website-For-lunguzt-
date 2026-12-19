@@ -77,6 +77,33 @@ function escapeHtml(value) {
   });
 }
 
+const PROFILE_AVATAR_EMOJIS = ["🎮", "👾", "⚡", "🔥", "💎", "🌙", "🐉", "🌸"];
+const PROFILE_AVATAR_COLORS = ["#a78bfa", "#d7ff54", "#62d9f5", "#ff75ed", "#77e6b2", "#f5a65b"];
+
+function getProfileAvatarEmoji(profile) {
+  return PROFILE_AVATAR_EMOJIS.includes(profile && profile.avatar_emoji)
+    ? profile.avatar_emoji
+    : "🎮";
+}
+
+function getProfileAvatarColor(profile) {
+  return PROFILE_AVATAR_COLORS.includes(profile && profile.avatar_color)
+    ? profile.avatar_color
+    : "#a78bfa";
+}
+
+function profileAvatarMarkup(profile, className) {
+  return '<span class="' + className + '" style="--profile-accent:' +
+    getProfileAvatarColor(profile) + '" aria-hidden="true">' +
+    escapeHtml(getProfileAvatarEmoji(profile)) + '</span>';
+}
+
+function applyProfileAvatar(element, profile) {
+  if (!element) return;
+  element.textContent = getProfileAvatarEmoji(profile);
+  element.style.setProperty("--profile-accent", getProfileAvatarColor(profile));
+}
+
 function safeHttpsUrl(value) {
   try {
     const parsed = new URL(value);
@@ -125,8 +152,12 @@ function renderLeaderboard() {
 
   elements.leaderboardBody.innerHTML = visibleLevels.map(function (level) {
     const rankClass = level.position <= 3 ? "rank-" + level.position : "rank-other";
-    const deleteControl = canModerate()
-      ? '<button class="delete-level-button" type="button" data-delete-level="' + escapeHtml(level.id) + '" aria-label="Delete ' + escapeHtml(level.name) + '" title="Delete level">×</button>'
+    const actions = canModerate()
+      ? '<div class="level-actions">' +
+        '<button class="level-action-button" type="button" data-move-level="' + escapeHtml(level.id) + '" data-move-direction="up" aria-label="Move ' + escapeHtml(level.name) + ' up" title="Move up"' + (level.position === 1 ? ' disabled' : '') + '>↑</button>' +
+        '<button class="level-action-button" type="button" data-move-level="' + escapeHtml(level.id) + '" data-move-direction="down" aria-label="Move ' + escapeHtml(level.name) + ' down" title="Move down"' + (level.position === levels.length ? ' disabled' : '') + '>↓</button>' +
+        '<button class="level-action-button delete" type="button" data-delete-level="' + escapeHtml(level.id) + '" aria-label="Delete ' + escapeHtml(level.name) + '" title="Delete level">×</button>' +
+        '</div>'
       : '';
     return '<article class="level-row">' +
       '<div class="rank-cell ' + rankClass + '">#' + level.position + '</div>' +
@@ -134,7 +165,7 @@ function renderLeaderboard() {
       '<span class="level-id">' + escapeHtml(level.gd_id || "—") + '</span>' +
       '<span class="table-person creator">' + escapeHtml(level.creator) + '</span>' +
       '<span class="table-person verifier">' + escapeHtml(level.verifier) + '</span>' +
-      '<span class="points">' + escapeHtml(level.points || 0) + '</span>' + deleteControl + '</article>';
+      '<span class="points">' + escapeHtml(level.points || 0) + '</span>' + actions + '</article>';
   }).join("");
 }
 
@@ -248,7 +279,7 @@ async function changeStaffRole(userId, role, select) {
     await loadStaffProfiles();
     await loadStaffManagerProfiles();
     if (userId === currentUser.id) {
-      const refreshed = await supabaseClient.from("profiles").select("id, username, display_name, role").eq("id", currentUser.id).single();
+      const refreshed = await supabaseClient.from("profiles").select("id, username, display_name, role, avatar_emoji, avatar_color").eq("id", currentUser.id).single();
       if (refreshed.error) throw refreshed.error;
       currentProfile = refreshed.data;
       renderAccountDetails();
@@ -271,11 +302,10 @@ function renderStaff() {
   elements.staffGrid.innerHTML = staffMembers.map(function (member) {
     const roleLabels = { admin: "Administrator", moderator: "List Moderator", helper: "Helper" };
     const roleLabel = roleLabels[member.role] || "Staff";
-    const initials = (member.display_name || member.username || "?").trim().charAt(0).toUpperCase();
     const style = member.role === "admin" ? "admin" : (member.role === "helper" ? "helper" : "");
     const name = member.display_name || member.username;
-    return '<article class="staff-card"><div class="staff-card-top"><div class="staff-avatar">' + escapeHtml(initials) +
-      '</div><div><div class="staff-name">' + escapeHtml(name) + '</div><div class="staff-handle">@' + escapeHtml(member.username) +
+    return '<article class="staff-card"><div class="staff-card-top">' + profileAvatarMarkup(member, "staff-avatar") +
+      '<div><div class="staff-name">' + escapeHtml(name) + '</div><div class="staff-handle">@' + escapeHtml(member.username) +
       '</div></div></div><span class="role-badge ' + style + '">' + escapeHtml(roleLabel.toUpperCase()) + '</span></article>';
   }).join("");
 }
@@ -291,7 +321,7 @@ async function loadPlayerStats() {
 
   const result = await supabaseClient
     .from("profiles")
-    .select("id, username, display_name, role, total_points, completed_levels")
+    .select("id, username, display_name, role, total_points, completed_levels, avatar_emoji, avatar_color")
     .order("total_points", { ascending: false })
     .order("completed_levels", { ascending: false })
     .order("username", { ascending: true });
@@ -340,6 +370,7 @@ function renderPlayerStats(message) {
       const selected = player.id === selectedPlayerId ? " is-selected" : "";
       return '<button class="player-stat-row' + selected + '" type="button" data-player-stats-id="' + escapeHtml(player.id) + '">' +
         '<span class="player-stat-rank">#' + player.rank + '</span>' +
+        profileAvatarMarkup(player, "player-stat-avatar") +
         '<span class="player-stat-person"><b>' + escapeHtml(name) + '</b><small>@' + escapeHtml(player.username) + '</small></span>' +
         '<span class="player-stat-score"><b>' + Number(player.total_points || 0).toLocaleString() + '</b><small>POINTS</small></span>' +
         '</button>';
@@ -353,9 +384,8 @@ function renderPlayerStats(message) {
   }
 
   const selectedName = selectedPlayer.display_name || selectedPlayer.username;
-  const initials = selectedName.trim().charAt(0).toUpperCase() || "?";
   elements.statsDetail.innerHTML =
-    '<div class="player-detail-top"><div class="player-detail-avatar">' + escapeHtml(initials) + '</div>' +
+    '<div class="player-detail-top">' + profileAvatarMarkup(selectedPlayer, "player-detail-avatar") +
     '<div><h3>' + escapeHtml(selectedName) + '</h3><span>@' + escapeHtml(selectedPlayer.username) + '</span></div></div>' +
     '<div class="player-total-score"><strong>' + Number(selectedPlayer.total_points || 0).toLocaleString() + '</strong><span>LIST POINTS</span></div>' +
     '<div class="player-detail-metrics"><div><b>' + Number(selectedPlayer.completed_levels || 0).toLocaleString() + '</b><span>LEVELS BEATEN</span></div>' +
@@ -546,10 +576,45 @@ async function deleteLevel(levelId) {
     const result = await supabaseClient.rpc("delete_list_level", { p_level_id: levelId });
     if (result.error) throw result.error;
     await loadLevels();
-    showToast('"' + level.name + '" was deleted. Lower ranks moved up.');
+    await loadPlayerStats();
+    showToast('"' + level.name + '" was deleted. Lower ranks moved up and player points were updated.');
   } catch (error) {
     console.error("Could not delete level:", error);
     showToast(error.message || "Could not delete this level.");
+  }
+}
+
+async function moveLevel(levelId, direction, button) {
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    showToast("Only moderators and administrators can reorder levels.");
+    return;
+  }
+
+  const currentIndex = levels.findIndex(function (item) { return item.id === levelId; });
+  if (currentIndex === -1) return;
+  const level = levels[currentIndex];
+  const targetPosition = currentIndex + 1 + (direction === "up" ? -1 : 1);
+  if (targetPosition < 1 || targetPosition > levels.length) return;
+
+  const row = button.closest(".level-row");
+  if (row) row.querySelectorAll("button").forEach(function (item) { item.disabled = true; });
+
+  try {
+    const result = await supabaseClient.rpc("move_list_level", {
+      p_level_id: levelId,
+      p_position: targetPosition
+    });
+    if (result.error) throw result.error;
+
+    await loadLevels();
+    await loadPlayerStats();
+    showToast('Moved "' + level.name + '" to #' + targetPosition + '. Player points were recalculated.');
+  } catch (error) {
+    console.error("Could not move leaderboard level:", error);
+    showToast(error.message || "Could not reorder this level.");
+    if (row && row.isConnected) {
+      row.querySelectorAll("button").forEach(function (item) { item.disabled = false; });
+    }
   }
 }
 
@@ -588,8 +653,13 @@ if (elements.statsList) elements.statsList.addEventListener("click", function (e
 });
 document.getElementById("add-level-button").addEventListener("click", openAddLevelDialog);
 elements.leaderboardBody.addEventListener("click", function (event) {
-  const button = event.target.closest("[data-delete-level]");
-  if (button) deleteLevel(button.dataset.deleteLevel);
+  const moveButton = event.target.closest("[data-move-level]");
+  if (moveButton) {
+    moveLevel(moveButton.dataset.moveLevel, moveButton.dataset.moveDirection, moveButton);
+    return;
+  }
+  const deleteButton = event.target.closest("[data-delete-level]");
+  if (deleteButton) deleteLevel(deleteButton.dataset.deleteLevel);
 });
 document.getElementById("close-dialog").addEventListener("click", function () { elements.addLevelDialog.close(); });
 document.getElementById("cancel-add-level").addEventListener("click", function () { elements.addLevelDialog.close(); });
@@ -718,7 +788,9 @@ const authElements = {
   accountEmail: document.getElementById("account-email"),
   profileForm: document.getElementById("account-profile-form"),
   profileUsername: document.getElementById("profile-username"),
-  profileDisplayName: document.getElementById("profile-display-name")
+  profileDisplayName: document.getElementById("profile-display-name"),
+  profileAvatarEmoji: document.getElementById("profile-avatar-emoji"),
+  profileAvatarColor: document.getElementById("profile-avatar-color")
 };
 
 function hasSupabaseConfig() {
@@ -772,7 +844,7 @@ async function loadCurrentProfile() {
 
   const result = await supabaseClient
     .from("profiles")
-    .select("id, username, display_name, role")
+    .select("id, username, display_name, role, avatar_emoji, avatar_color")
     .eq("id", currentUser.id)
     .maybeSingle();
 
@@ -782,7 +854,9 @@ async function loadCurrentProfile() {
       id: currentUser.id,
       username: (currentUser.user_metadata && currentUser.user_metadata.username) || "player",
       display_name: (currentUser.user_metadata && currentUser.user_metadata.display_name) || "",
-      role: "player"
+      role: "player",
+      avatar_emoji: "🎮",
+      avatar_color: "#a78bfa"
     };
     return;
   }
@@ -791,7 +865,9 @@ async function loadCurrentProfile() {
     id: currentUser.id,
     username: (currentUser.user_metadata && currentUser.user_metadata.username) || "player",
     display_name: "",
-    role: "player"
+    role: "player",
+    avatar_emoji: "🎮",
+    avatar_color: "#a78bfa"
   };
 }
 
@@ -804,7 +880,7 @@ async function loadStaffProfiles() {
 
   const result = await supabaseClient
     .from("profiles")
-    .select("id, username, display_name, role")
+    .select("id, username, display_name, role, avatar_emoji, avatar_color")
     .in("role", ["admin", "moderator", "helper"])
     .order("role", { ascending: true })
     .order("username", { ascending: true });
@@ -825,13 +901,15 @@ function renderAccountDetails() {
   const visibleName = displayName || username;
   authElements.accountHeading.textContent = visibleName;
   authElements.accountUsername.textContent = "@" + username;
-  authElements.accountAvatar.textContent = visibleName.charAt(0).toUpperCase();
+  applyProfileAvatar(authElements.accountAvatar, currentProfile);
   authElements.accountRole.textContent = roleLabel(currentProfile.role).toUpperCase();
   authElements.accountRole.className = "role-badge " +
     (currentProfile.role === "admin" ? "admin" : (currentProfile.role === "helper" ? "helper" : ""));
   authElements.accountEmail.textContent = currentUser.email || "Email unavailable";
   authElements.profileUsername.value = username;
   authElements.profileDisplayName.value = displayName;
+  authElements.profileAvatarEmoji.value = getProfileAvatarEmoji(currentProfile);
+  authElements.profileAvatarColor.value = getProfileAvatarColor(currentProfile);
 }
 
 async function syncAccountState(user) {
@@ -1010,7 +1088,12 @@ authElements.profileForm.addEventListener("submit", async function (event) {
 
   const result = await supabaseClient
     .from("profiles")
-    .update({ username: username, display_name: displayName })
+    .update({
+      username: username,
+      display_name: displayName,
+      avatar_emoji: authElements.profileAvatarEmoji.value,
+      avatar_color: authElements.profileAvatarColor.value
+    })
     .eq("id", currentUser.id);
 
   if (result.error) {
@@ -1021,6 +1104,16 @@ authElements.profileForm.addEventListener("submit", async function (event) {
   await syncAccountState(currentUser);
   showToast("Profile updated.");
 });
+
+function previewProfileAvatar() {
+  applyProfileAvatar(authElements.accountAvatar, {
+    avatar_emoji: authElements.profileAvatarEmoji.value,
+    avatar_color: authElements.profileAvatarColor.value
+  });
+}
+
+authElements.profileAvatarEmoji.addEventListener("change", previewProfileAvatar);
+authElements.profileAvatarColor.addEventListener("change", previewProfileAvatar);
 
 document.getElementById("sign-out-button").addEventListener("click", async function () {
   if (!supabaseClient) return;
