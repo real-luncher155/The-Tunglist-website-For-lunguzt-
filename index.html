@@ -28,6 +28,7 @@
       <button class="nav-link" data-view="stats">Player stats</button>
       <button class="nav-link" data-view="moderation" data-staff-only hidden>Moderation <span class="nav-count" id="nav-pending-count">0</span></button>
       <button class="nav-link" data-view="staff-management" data-admin-only hidden>Staff management</button>
+      <button class="nav-link" data-view="player-management" data-staff-only hidden>Player management</button>
     </nav>
     <div class="header-right">
       <span class="online-indicator"><i></i> COMMUNITY LIST</span>
@@ -38,6 +39,7 @@
   </header>
 
   <main class="site-main">
+    <div id="account-restriction-notice" class="account-restriction-notice" role="alert" hidden></div>
     <section class="hero">
       <div class="hero-copy">
         <div class="eyebrow"><span class="eyebrow-line"></span> GEOMETRY DASH · COMMUNITY RANKINGS</div>
@@ -171,6 +173,19 @@
       <label class="search-box staff-manager-search"><span aria-hidden="true">⌕</span><input id="staff-manager-search" type="search" placeholder="Search username, display name or role…" autocomplete="off"></label>
       <div id="staff-manager-list" class="staff-manager-list"><div class="staff-empty">Loading player accounts…</div></div>
     </section>
+
+    <section class="view-panel" id="view-player-management">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> COMMUNITY SAFETY</div>
+          <h2>Player management<span class="heading-dot">.</span></h2>
+          <p class="section-description">Rename accounts, apply bans or timeouts, and lift restrictions.</p>
+        </div>
+      </div>
+      <div class="staff-manager-notice"><b>Moderator and administrator access.</b><p>Bans block sign-in and account actions. Timeouts temporarily prevent new run submissions while players can still browse the list. Every restriction requires a reason.</p></div>
+      <label class="search-box staff-manager-search"><span aria-hidden="true">⌕</span><input id="player-management-search" type="search" placeholder="Search username, display name or role…" autocomplete="off"></label>
+      <div id="player-management-list" class="player-management-list"><div class="staff-empty">Loading player accounts…</div></div>
+    </section>
     
     <section class="view-panel" id="view-account">
       <div class="section-heading">
@@ -194,6 +209,7 @@
           <label class="field-label" for="profile-username">USERNAME</label>
           <input class="text-input" id="profile-username" name="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" required>
           <p class="field-hint">3–24 characters. Letters, numbers and underscores only.</p>
+          <p class="field-hint name-lock-notice" id="profile-name-lock-notice" hidden>Staff assigned this public name. Only Tunglist staff can change it.</p>
           <label class="field-label" for="profile-display-name">DISPLAY NAME</label>
           <input class="text-input" id="profile-display-name" name="displayName" maxlength="40" placeholder="How should we display your name?">
           <div class="profile-customization-grid">
