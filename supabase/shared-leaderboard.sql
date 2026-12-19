@@ -38,7 +38,7 @@ create policy "Staff can delete leaderboard levels" on public.list_levels for de
 );
 
 create or replace function public.add_list_level(p_level_name text,p_creator text,p_verifier text,p_position integer)
-returns uuid language plpgsql security invoker set search_path = '' as $$
+returns uuid language plpgsql security invoker set search_path = '' as $
 declare level_count integer; created_level_id uuid;
 begin
   if (select auth.uid()) is null or not exists (select 1 from public.profiles actor where actor.id=(select auth.uid()) and actor.role in ('admin','moderator')) then
@@ -50,16 +50,19 @@ begin
   perform pg_advisory_xact_lock(hashtext('tunglist_level_order'));
   select count(*) into level_count from public.list_levels;
   if p_position is null or p_position < 1 or p_position > level_count+1 then raise exception 'Choose a position between 1 and %.',level_count+1 using errcode='22023'; end if;
-  update public.list_levels set position=position+1 where position>=p_position;
+  -- Shift affected ranks and recalculate points in the same filtered UPDATE.
+  update public.list_levels
+  set position = position + 1,
+      points = greatest(0, 1000 - (position * 40))
+  where position >= p_position;
   insert into public.list_levels(name,creator,verifier,position,points,created_by)
   values(btrim(p_level_name),btrim(p_creator),btrim(p_verifier),p_position,greatest(0,1000-((p_position-1)*40)),(select auth.uid()))
   returning id into created_level_id;
-  update public.list_levels set points=greatest(0,1000-((position-1)*40));
   return created_level_id;
-end; $$;
+end; $;
 
 create or replace function public.delete_list_level(p_level_id uuid)
-returns void language plpgsql security invoker set search_path = '' as $$
+returns void language plpgsql security invoker set search_path = '' as $
 declare deleted_position integer;
 begin
   if (select auth.uid()) is null or not exists (select 1 from public.profiles actor where actor.id=(select auth.uid()) and actor.role in ('admin','moderator')) then
@@ -70,9 +73,14 @@ begin
   select position into deleted_position from public.list_levels where id=p_level_id;
   if deleted_position is null then raise exception 'That level could not be found.' using errcode='P0002'; end if;
   delete from public.list_levels where id=p_level_id;
-  update public.list_levels set position=position-1 where position>deleted_position;
-  update public.list_levels set points=greatest(0,1000-((position-1)*40));
-end; $$;
+  -- Shift only lower ranks; points are recalculated from each row's previous rank.
+  update public.list_levels
+  set position = position - 1,
+      points = greatest(0, 1000 - ((position - 2) * 40))
+  where position > deleted_position;
+end; $;
+
+
 revoke all on function public.add_list_level(text,text,text,integer) from public,anon;
 revoke all on function public.delete_list_level(uuid) from public,anon;
 grant execute on function public.add_list_level(text,text,text,integer) to authenticated;
