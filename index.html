@@ -105,10 +105,10 @@
           <label class="field-label" for="player-name">PLAYER USERNAME</label><input class="text-input" id="player-name" name="playerName" maxlength="32" placeholder="Your Geometry Dash username" required>
           <label class="field-label" for="submission-level">COMPLETED LEVEL</label><select class="text-input" id="submission-level" name="levelId" required></select>
           <label class="field-label" for="video-url">VIDEO PROOF URL</label><input class="text-input" id="video-url" name="videoUrl" type="url" placeholder="https://youtu.be/..." required>
-          <p class="field-hint">Use a publicly accessible video link. Direct video uploads will be added with the backend.</p>
+          <p class="field-hint">Paste a publicly accessible HTTPS video link (YouTube, Twitch, or another video host). You must be signed in to submit.</p>
           <label class="field-label" for="submission-notes">NOTES <span class="optional-label">OPTIONAL</span></label><textarea class="text-input textarea-input" id="submission-notes" name="notes" maxlength="500" rows="4" placeholder="Anything the moderators should know?"></textarea>
           <button class="primary-button form-submit" type="submit">Send for review <span>↗</span></button>
-          <p class="form-disclaimer">Demo only: submissions are saved in this browser, not sent to a live moderation team.</p>
+          <p class="form-disclaimer">Submissions are saved to the Tunglist database and reviewed by list moderators.</p>
         </form>
         <aside class="content-card process-card">
           <div class="eyebrow"><span class="eyebrow-line"></span> WHAT HAPPENS NEXT?</div><h3>From submission<br>to verification.</h3>
@@ -118,11 +118,12 @@
           <div class="process-note"><span>ⓘ</span><p>Make sure your video is viewable and clearly shows the completion.</p></div>
         </aside>
       </div>
+      <div class="my-submissions-section"><div class="subsection-heading"><h3>Your submissions</h3><p>Track the review status of runs submitted from your account.</p></div><div id="my-submissions" class="my-submissions-list"><div class="empty-state">Sign in to view your submissions.</div></div></div>
     </section>
 
     <section class="view-panel" id="view-moderation">
       <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> STAFF WORKSPACE</div><h2>Run reviews<span class="heading-dot">.</span></h2><p class="section-description">Review player submissions and record a decision.</p></div><div class="review-total"><span id="pending-count">0</span><small>PENDING</small></div></div>
-      <div class="prototype-warning"><span>⚠</span><p><b>Moderation data is still a prototype.</b> Supabase accounts now control who can see this panel, but run reviews and list edits are still stored locally in this browser. We must connect those actions to protected database tables before using this for real submissions.</p></div>
+      <p class="section-description moderation-intro">Pending runs submitted by players. Review the proof and record a decision.</p>
       <div class="moderation-list" id="moderation-list"></div>
     </section>
 
@@ -130,7 +131,7 @@
       <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> THE PEOPLE BEHIND THE LIST</div><h2>Our staff<span class="heading-dot">.</span></h2><p class="section-description">The community members keeping the list running.</p></div></div>
       <div class="staff-intro"><div class="staff-emblem">T</div><div><b>A community effort.</b><p>List decisions, run reviews and community support are handled by the team.</p></div></div>
       <div class="staff-grid" id="staff-grid"></div>
-      <p class="list-footnote staff-footnote">These are example profiles for the first UI prototype. Staff management will be connected to the database later.</p>
+      <p class="list-footnote staff-footnote">Staff profiles are loaded from the Tunglist database.</p>
     </section>
     <section class="view-panel" id="view-account">
       <div class="section-heading">
