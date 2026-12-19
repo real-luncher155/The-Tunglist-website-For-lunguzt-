@@ -12,8 +12,10 @@ The account system uses Supabase Auth:
 - User sessions and logout.
 - A public player profile with a unique username and display name.
 - Database-managed roles: player, helper, moderator and admin.
-- Staff directory populated from real profiles in Supabase.\n- Moderators and administrators can insert or delete shared leaderboard levels. Positions and points are recalculated in the database; all visitors see the same list.
+- Staff directory populated from real profiles in Supabase.
+- Moderators and administrators can insert or delete shared leaderboard levels. Positions and points are recalculated in the database; all visitors see the same list.
 - Each level has a Geometry Dash level ID stored as a digit-only text value. Existing levels can keep an empty ID until their real IDs are added.
+- Public player stats rank accounts by points from accepted completions. A level counts once per player, and points automatically follow the level’s current list value.
 - Admin-only staff management page with player search and role changes.
 - Role changes run through a protected database RPC; the last administrator cannot be demoted.
 - Profile edits are restricted to username and display name; players cannot edit their role.
@@ -42,7 +44,7 @@ Apply `supabase/run-submissions.sql` in the Supabase SQL Editor if the migration
 
 ## Important limitations
 
-**The full list is not production-ready yet.** The leaderboard, level edits, run submissions and moderator decisions are database-backed. Direct video uploads, notifications, and a complete audit/history interface are future improvements. Direct video uploads, notifications, and a complete audit/history interface are future improvements.
+**The full list is not production-ready yet.** The leaderboard, level edits, run submissions and moderator decisions are database-backed. Direct video uploads, notifications, and a complete audit/history interface are future improvements.
 
 ## License
 
