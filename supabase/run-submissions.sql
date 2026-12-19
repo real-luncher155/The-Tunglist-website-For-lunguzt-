@@ -30,22 +30,14 @@ grant update (status, review_note) on public.run_submissions to authenticated;
 
 drop policy if exists "Players and moderators can read run submissions" on public.run_submissions;
 create policy "Players and moderators can read run submissions" on public.run_submissions for select to authenticated using (
-  not private.current_user_is_banned() and (
-    user_id = (select auth.uid()) or exists (
-      select 1 from public.profiles reviewer where reviewer.id = (select auth.uid()) and reviewer.role in ('admin', 'moderator')
-    )
+  user_id = (select auth.uid()) or exists (
+    select 1 from public.profiles reviewer where reviewer.id = (select auth.uid()) and reviewer.role in ('admin', 'moderator')
   )
 );
 
 drop policy if exists "Players can submit their own runs" on public.run_submissions;
 create policy "Players can submit their own runs" on public.run_submissions for insert to authenticated with check (
-  user_id = (select auth.uid()) and not private.current_user_is_banned()
-  and not exists (
-    select 1 from public.player_sanctions restriction
-    where restriction.user_id = (select auth.uid())
-      and (restriction.sanction_type = 'ban' or (restriction.sanction_type = 'timeout' and restriction.expires_at > now()))
-  )
-  and status = 'pending' and reviewed_by is null and reviewed_at is null and review_note is null
+  user_id = (select auth.uid()) and status = 'pending' and reviewed_by is null and reviewed_at is null and review_note is null
 );
 
 drop policy if exists "Moderators can decide pending submissions" on public.run_submissions;
