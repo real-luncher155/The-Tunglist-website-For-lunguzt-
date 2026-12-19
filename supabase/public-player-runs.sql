@@ -1,6 +1,8 @@
 -- The Tunglist: safe public player run history mirror.
 -- This table contains no player notes or moderator review metadata.
 
+drop view if exists public.public_player_runs;
+
 create table if not exists public.public_player_runs (
   submission_id uuid primary key,
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -52,7 +54,7 @@ revoke all on function private.sync_public_player_run() from public, anon, authe
 
 drop trigger if exists sync_public_player_run_trigger on public.run_submissions;
 create trigger sync_public_player_run_trigger
-  after insert or update of user_id, level_name, video_url, status, created_at or delete
+  after insert or update or delete
   on public.run_submissions
   for each row execute function private.sync_public_player_run();
 
