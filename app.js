@@ -15,6 +15,8 @@ const starterLevels = [
 ];
 
 let staffMembers = [];
+let playerStats = [];
+let selectedPlayerId = null;
 
 function readStorage(key, fallback) {
   try {
@@ -56,6 +58,11 @@ const elements = {
   levelPosition: document.getElementById("level-position"),
   maxPosition: document.getElementById("max-position"),
   staffGrid: document.getElementById("staff-grid"),
+  statsSearch: document.getElementById("stats-search"),
+  statsList: document.getElementById("player-stats-list"),
+  statsDetail: document.getElementById("player-stats-detail"),
+  statsPlayerCount: document.getElementById("stats-player-count"),
+  statsCompletionCount: document.getElementById("stats-completion-count"),
   addLevelButton: document.getElementById("add-level-button"),
   staffManagerList: document.getElementById("staff-manager-list"),
   staffManagerSearch: document.getElementById("staff-manager-search"),
@@ -273,6 +280,88 @@ function renderStaff() {
   }).join("");
 }
 
+
+async function loadPlayerStats() {
+  if (!elements.statsList) return;
+  if (!supabaseClient) {
+    playerStats = [];
+    renderPlayerStats("Connect to the Tunglist database to view player stats.");
+    return;
+  }
+
+  const result = await supabaseClient
+    .from("profiles")
+    .select("id, username, display_name, role, total_points, completed_levels")
+    .order("total_points", { ascending: false })
+    .order("completed_levels", { ascending: false })
+    .order("username", { ascending: true });
+
+  if (result.error) {
+    console.error("Could not load player statistics:", result.error);
+    playerStats = [];
+    renderPlayerStats("Could not load player stats. Please refresh the page.");
+    return;
+  }
+
+  playerStats = result.data || [];
+  if (!playerStats.some(function (player) { return player.id === selectedPlayerId; })) {
+    const currentPlayer = playerStats.find(function (player) { return currentUser && player.id === currentUser.id; });
+    selectedPlayerId = currentPlayer ? currentPlayer.id : (playerStats[0] ? playerStats[0].id : null);
+  }
+  renderPlayerStats();
+}
+
+function renderPlayerStats(message) {
+  if (!elements.statsList || !elements.statsDetail) return;
+
+  const search = elements.statsSearch ? elements.statsSearch.value.trim().toLowerCase() : "";
+  const filtered = playerStats.map(function (player, index) {
+    return { ...player, rank: index + 1 };
+  }).filter(function (player) {
+    return [player.username, player.display_name].some(function (value) {
+      return String(value || "").toLowerCase().includes(search);
+    });
+  });
+
+  if (elements.statsPlayerCount) elements.statsPlayerCount.textContent = String(playerStats.length);
+  if (elements.statsCompletionCount) {
+    elements.statsCompletionCount.textContent = String(playerStats.reduce(function (total, player) {
+      return total + Number(player.completed_levels || 0);
+    }, 0));
+  }
+
+  if (filtered.length === 0) {
+    elements.statsList.innerHTML = '<div class="empty-state">' +
+      escapeHtml(message || (playerStats.length ? "No players match your search." : "No player accounts are registered yet.")) +
+      '</div>';
+  } else {
+    elements.statsList.innerHTML = filtered.map(function (player) {
+      const name = player.display_name || player.username;
+      const selected = player.id === selectedPlayerId ? " is-selected" : "";
+      return '<button class="player-stat-row' + selected + '" type="button" data-player-stats-id="' + escapeHtml(player.id) + '">' +
+        '<span class="player-stat-rank">#' + player.rank + '</span>' +
+        '<span class="player-stat-person"><b>' + escapeHtml(name) + '</b><small>@' + escapeHtml(player.username) + '</small></span>' +
+        '<span class="player-stat-score"><b>' + Number(player.total_points || 0).toLocaleString() + '</b><small>POINTS</small></span>' +
+        '</button>';
+    }).join("");
+  }
+
+  const selectedPlayer = playerStats.find(function (player) { return player.id === selectedPlayerId; });
+  if (!selectedPlayer) {
+    elements.statsDetail.innerHTML = '<div class="empty-state">Select a player to view their statistics.</div>';
+    return;
+  }
+
+  const selectedName = selectedPlayer.display_name || selectedPlayer.username;
+  const initials = selectedName.trim().charAt(0).toUpperCase() || "?";
+  elements.statsDetail.innerHTML =
+    '<div class="player-detail-top"><div class="player-detail-avatar">' + escapeHtml(initials) + '</div>' +
+    '<div><h3>' + escapeHtml(selectedName) + '</h3><span>@' + escapeHtml(selectedPlayer.username) + '</span></div></div>' +
+    '<div class="player-total-score"><strong>' + Number(selectedPlayer.total_points || 0).toLocaleString() + '</strong><span>LIST POINTS</span></div>' +
+    '<div class="player-detail-metrics"><div><b>' + Number(selectedPlayer.completed_levels || 0).toLocaleString() + '</b><span>LEVELS BEATEN</span></div>' +
+    '<div><b>#' + (playerStats.findIndex(function (player) { return player.id === selectedPlayer.id; }) + 1) + '</b><span>PLAYER RANK</span></div></div>' +
+    '<p class="player-stats-caption">Points are awarded for accepted completions only. Each listed level counts once per player.</p>';
+}
 
 function canModerate() {
   return Boolean(currentProfile && ["admin", "moderator"].includes(currentProfile.role));
@@ -751,6 +840,7 @@ async function syncAccountState(user) {
   await loadStaffProfiles();
   await loadStaffManagerProfiles();
   await loadRunSubmissions();
+  await loadPlayerStats();
 }
 
 function setAuthMessage(message, type) {
@@ -800,6 +890,7 @@ async function initializeAuth() {
     await loadLevels();
     await loadStaffProfiles();
     await loadRunSubmissions();
+    await loadPlayerStats();
     return;
   }
 
