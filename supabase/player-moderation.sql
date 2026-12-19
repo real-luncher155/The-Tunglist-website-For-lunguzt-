@@ -89,8 +89,11 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if auth.uid() is not null and new.role is distinct from old.role then
-    raise exception 'Profile roles can only be changed by a database administrator.'
+  if auth.uid() is not null
+    and new.role is distinct from old.role
+    and current_user <> 'postgres'
+  then
+    raise exception 'Profile roles can only be changed through the protected administrator action.'
       using errcode = '42501';
   end if;
 
@@ -327,6 +330,88 @@ begin
       using errcode = 'P0002';
   end if;
 end;
+$$;
+
+revoke all on function public.admin_set_profile_role(uuid, text) from public, anon;
+grant execute on function public.admin_set_profile_role(uuid, text) to authenticated;
+
+
+-- Keep the role-change implementation private and SECURITY DEFINER. The public
+-- RPC remains an invoker wrapper, while the private function enforces the caller.
+create or replace function private.admin_set_profile_role(target_user_id uuid, new_role text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  admin_total integer;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'You must be signed in to manage staff.'
+      using errcode = '42501';
+  end if;
+
+  if private.current_user_is_banned() then
+    raise exception 'A banned account cannot manage staff roles.'
+      using errcode = '42501';
+  end if;
+
+  if target_user_id is null then
+    raise exception 'Choose a valid player account.'
+      using errcode = '22023';
+  end if;
+
+  if new_role is null or new_role not in ('player', 'helper', 'moderator', 'admin') then
+    raise exception 'Choose a valid Tunglist role.'
+      using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.profiles as actor
+    where actor.id = (select auth.uid()) and actor.role = 'admin'
+  ) then
+    raise exception 'Only Tunglist administrators can manage staff roles.'
+      using errcode = '42501';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('tunglist_admin_role_management'));
+
+  select count(*) into admin_total
+  from public.profiles where role = 'admin';
+
+  if new_role <> 'admin'
+    and exists (
+      select 1 from public.profiles as target_profile
+      where target_profile.id = target_user_id and target_profile.role = 'admin'
+    )
+    and admin_total <= 1
+  then
+    raise exception 'The last administrator cannot be demoted.'
+      using errcode = '23514';
+  end if;
+
+  update public.profiles as target_profile
+  set role = new_role
+  where target_profile.id = target_user_id;
+
+  if not found then
+    raise exception 'That player account could not be found.'
+      using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+revoke all on function private.admin_set_profile_role(uuid, text) from public, anon, authenticated;
+grant execute on function private.admin_set_profile_role(uuid, text) to authenticated;
+
+create or replace function public.admin_set_profile_role(target_user_id uuid, new_role text)
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.admin_set_profile_role(target_user_id, new_role);
 $$;
 
 revoke all on function public.admin_set_profile_role(uuid, text) from public, anon;
