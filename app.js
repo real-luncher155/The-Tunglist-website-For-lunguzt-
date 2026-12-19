@@ -464,10 +464,23 @@ async function managePlayerAction(action, userId, button) {
 
   if (button) button.disabled = true;
   try {
-    const result = await supabaseClient.functions.invoke("manage-player", { body: body });
-    if (result.error) throw result.error;
-    if (result.data && result.data.error) throw new Error(result.data.error);
-    showToast((result.data && result.data.message) || "Player updated.");
+    if (action === "rename") {
+      const result = await supabaseClient.rpc("admin_rename_profile", {
+        p_target_user_id: userId,
+        p_new_username: body.username,
+        p_new_display_name: body.displayName
+      });
+      if (result.error) {
+        if (result.error.code === "23505") throw new Error("That username is already taken.");
+        throw result.error;
+      }
+      showToast("Player renamed successfully. Their public name is now locked.");
+    } else {
+      const result = await supabaseClient.functions.invoke("manage-player", { body: body });
+      if (result.error) throw result.error;
+      if (result.data && result.data.error) throw new Error(result.data.error);
+      showToast((result.data && result.data.message) || "Player updated.");
+    }
     await loadPlayerManagementProfiles();
     await loadPlayerStats();
     await loadStaffProfiles();
