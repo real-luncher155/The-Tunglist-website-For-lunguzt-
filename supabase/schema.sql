@@ -82,7 +82,9 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if new.role is distinct from old.role then
+  -- Normal signed-in users cannot alter roles. SQL Editor / trusted
+  -- administrative operations have no end-user auth.uid() and can promote staff.
+  if auth.uid() is not null and new.role is distinct from old.role then
     raise exception 'Profile roles can only be changed by a database administrator.'
       using errcode = '42501';
   end if;
