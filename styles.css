@@ -161,3 +161,39 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
   .level-id{font-size:8px}
   .level-row{min-height:62px}
 }
+
+/* Player statistics and competitive rankings */
+.stats-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 17px}
+.stats-overview-card{padding:18px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.stats-overview-card span{color:var(--muted-2);font:8px var(--mono);letter-spacing:.1em}
+.stats-overview-card b{font-size:25px;letter-spacing:-.04em}
+.player-stats-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(270px,.85fr);gap:14px;align-items:start}
+.player-stats-board,.player-stats-detail{border:1px solid var(--line);background:var(--panel);min-width:0}
+.player-stats-board-head{padding:17px 18px 10px}
+.player-stats-board-head h3{margin:0;font-size:15px}
+.player-stats-board-head p{margin:4px 0 0;color:var(--muted);font-size:10px}
+.player-stats-search{margin:8px 14px 12px;width:calc(100% - 28px);max-width:none}
+.player-stats-list{display:flex;flex-direction:column}
+.player-stat-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;padding:12px 16px;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;cursor:pointer}
+.player-stat-row:hover,.player-stat-row.is-selected{background:rgba(215,255,84,.055)}
+.player-stat-rank{color:var(--muted-2);font:10px var(--mono)}
+.player-stat-person{display:flex;flex-direction:column;gap:4px;min-width:0}
+.player-stat-person b{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-stat-person small,.player-stat-score small{color:var(--muted-2);font:8px var(--mono)}
+.player-stat-score{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.player-stat-score b{color:var(--acid);font:11px var(--mono)}
+.player-stats-detail{padding:22px;position:sticky;top:15px}
+.player-detail-top{display:flex;align-items:center;gap:12px}
+.player-detail-avatar{width:46px;height:46px;display:grid;place-items:center;flex:0 0 auto;background:rgba(167,139,250,.13);border:1px solid rgba(167,139,250,.25);color:#c5b6ff;font-size:18px;font-weight:700}
+.player-detail-top h3{margin:0 0 5px;font-size:15px;overflow-wrap:anywhere}
+.player-detail-top span{color:var(--muted-2);font:9px var(--mono)}
+.player-total-score{margin:27px 0 20px;display:flex;flex-direction:column;gap:5px}
+.player-total-score strong{font-size:42px;line-height:1;letter-spacing:-.06em;color:var(--acid)}
+.player-total-score span{color:var(--muted-2);font:8px var(--mono);letter-spacing:.12em}
+.player-detail-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.player-detail-metrics>div{padding:12px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:5px}
+.player-detail-metrics b{font-size:19px}
+.player-detail-metrics span{color:var(--muted-2);font:8px var(--mono)}
+.player-stats-caption{margin:17px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
+@media(max-width:760px){.player-stats-layout{grid-template-columns:1fr}.player-stats-detail{position:static}.stats-overview-card{padding:14px}.stats-overview-card b{font-size:21px}}
+@media(max-width:520px){.stats-overview{gap:8px}.stats-overview-card span{font-size:7px}.player-stat-row{padding:11px 12px;gap:8px}}
