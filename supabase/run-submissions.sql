@@ -64,3 +64,19 @@ drop trigger if exists stamp_run_submission_review_trigger on public.run_submiss
 create trigger stamp_run_submission_review_trigger before update of status on public.run_submissions
 for each row when (old.status is distinct from new.status) execute function private.stamp_run_submission_review();
 comment on table public.run_submissions is 'Player run proofs submitted for Tunglist moderator review. Access is enforced by RLS.';
+
+
+-- Public profile history: expose only the fields needed to display runs.
+-- Rejection details, player notes and moderator metadata remain private.
+grant select (user_id, level_name, video_url, status, created_at)
+  on table public.run_submissions to anon;
+
+drop policy if exists "Public can read pending and accepted runs" on public.run_submissions;
+create policy "Public can read pending and accepted runs"
+  on public.run_submissions
+  for select
+  to anon, authenticated
+  using (status in ('pending', 'accepted'));
+
+comment on policy "Public can read pending and accepted runs" on public.run_submissions
+  is 'Allows public profile history to show pending and accepted submissions only.';
