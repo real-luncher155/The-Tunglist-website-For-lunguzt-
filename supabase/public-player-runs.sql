@@ -1,17 +1,11 @@
--- The Tunglist: expose safe public player run history.
--- Pending and accepted submissions are visible on public player profiles.
--- Rejected submissions remain hidden. Anonymous visitors cannot read player
--- notes or moderator review metadata.
+-- The Tunglist: expose safe public player run history through a narrow view.
+-- The source run_submissions table keeps its existing owner/moderator RLS rules.
+-- Public visitors cannot query player notes or moderator review metadata.
 
-grant select (user_id, level_name, video_url, status, created_at)
-  on table public.run_submissions to anon;
+create or replace view public.public_player_runs as
+select user_id, level_name, video_url, status, created_at
+from public.run_submissions
+where status in ('pending', 'accepted');
 
-drop policy if exists "Public can read pending and accepted runs" on public.run_submissions;
-create policy "Public can read pending and accepted runs"
-  on public.run_submissions
-  for select
-  to anon, authenticated
-  using (status in ('pending', 'accepted'));
-
-comment on policy "Public can read pending and accepted runs" on public.run_submissions
-  is 'Allows public profile history to show pending and accepted submissions only.';
+revoke all on table public.public_player_runs from public, anon, authenticated;
+grant select on table public.public_player_runs to anon, authenticated;
