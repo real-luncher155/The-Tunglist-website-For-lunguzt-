@@ -13,13 +13,15 @@ The account system uses Supabase Auth:
 - A public player profile with a unique username and display name.
 - Database-managed roles: player, helper, moderator and admin.
 - Staff directory populated from real profiles in Supabase.
+- Admin-only staff management page with player search and role changes.
+- Role changes run through a protected database RPC; the last administrator cannot be demoted.
 - Profile edits are restricted to username and display name; players cannot edit their role.
 
 ## Supabase account setup
 
 The frontend is configured for the Supabase project connected to this repository. The public browser configuration is in `supabase-config.js`. It contains only the Supabase project URL and publishable key. Publishable keys are designed to be public; database access is protected by Row Level Security. Never add a Supabase secret or service-role key to browser code.
 
-The profile schema is in `supabase/schema.sql`. It creates public player profiles, profile ownership policies, a signup trigger, and database-enforced role restrictions. The first admin must be promoted manually by the project owner after creating an account:
+The profile schema is in `supabase/schema.sql`. It creates public player profiles, profile ownership policies, a signup trigger, and database-enforced role restrictions. Admin role management is provided by `public.admin_set_profile_role(uuid, text)`, defined in the Supabase migration `admin_staff_management`; only authenticated administrators can execute it. The first admin must be promoted manually by the project owner after creating an account:
 
 ```sql
 update public.profiles set role = 'admin' where username = 'your_username';
