@@ -60,3 +60,6 @@ The `manage-player` Edge Function uses Supabase's server-side secret key to call
 ## License
 
 This repository is licensed under CC BY-NC. See the repository's license terms before reusing or distributing it.
+
+
+Dedicated protected RPC for staff profile renames: `public.admin_rename_profile(uuid, text, text)` is backed by a private permission-checked function. Rename changes are separate from the Auth admin Edge Function used for bans and timeouts.
