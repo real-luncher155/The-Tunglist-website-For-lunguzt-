@@ -203,7 +203,7 @@ async function loadRunSubmissions() {
 
   const query = supabaseClient
     .from("run_submissions")
-    .select("id, user_id, level_id, level_name, video_url, notes, status, review_note, reviewed_by, reviewed_at, created_at")
+    .select("id, user_id, level_id, level_name, video_url, notes, status, review_note, reviewed_by, reviewed_at, created_at, player:profiles!run_submissions_user_id_fkey(username, display_name)")
     .order("created_at", { ascending: false });
 
   const result = await query;
@@ -591,6 +591,8 @@ async function syncAccountState(user) {
   if (currentUser) await loadCurrentProfile();
   syncAccountHeader();
   if (currentUser) renderAccountDetails();
+  const submitAccountName = document.getElementById("submission-account-name");
+  if (submitAccountName) submitAccountName.textContent = currentProfile ? "@" + currentProfile.username : "Sign in to submit a run";
   await loadStaffProfiles();
   await loadRunSubmissions();
 }
