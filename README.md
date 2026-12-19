@@ -4,7 +4,7 @@ A Geometry Dash extreme demon list website.
 
 ## Current milestone
 
-The static HTML/CSS/JavaScript frontend includes a responsive leaderboard with shared database-backed level insertion and deletion, database-backed run submissions and moderation queue, and staff directory.
+The static HTML/CSS/JavaScript frontend includes a responsive leaderboard with shared database-backed level insertion, deletion and reordering, database-backed run submissions and moderation queue, public player statistics, profile customization, and a staff directory.
 
 The account system uses Supabase Auth:
 
@@ -13,18 +13,19 @@ The account system uses Supabase Auth:
 - A public player profile with a unique username and display name.
 - Database-managed roles: player, helper, moderator and admin.
 - Staff directory populated from real profiles in Supabase.
-- Moderators and administrators can insert or delete shared leaderboard levels. Positions and points are recalculated in the database; all visitors see the same list.
+- Moderators and administrators can insert, delete, and move shared leaderboard levels. The database shifts affected ranks and recalculates each level's points; player totals refresh to follow the new positions.
+- Players can customize their public profile with a preset emoji avatar and accent color. The allowed choices are validated by the database and edits remain restricted to the signed-in user's own profile.
 - Each level has a Geometry Dash level ID stored as a digit-only text value. Existing levels can keep an empty ID until their real IDs are added.
 - Public player stats rank accounts by points from accepted completions. A level counts once per player, and points automatically follow the level’s current list value.
 - Admin-only staff management page with player search and role changes.
 - Role changes run through a protected database RPC; the last administrator cannot be demoted.
-- Profile edits are restricted to username and display name; players cannot edit their role.
+- Profile edits are restricted to username, display name, and the approved avatar choices; players cannot edit their role.
 
 ## Supabase account setup
 
 The frontend is configured for the Supabase project connected to this repository. The public browser configuration is in `supabase-config.js`. It contains only the Supabase project URL and publishable key. Publishable keys are designed to be public; database access is protected by Row Level Security. Never add a Supabase secret or service-role key to browser code.
 
-The profile schema is in `supabase/schema.sql`. It creates public player profiles, profile ownership policies, a signup trigger, and database-enforced role restrictions. Admin role management is provided by `public.admin_set_profile_role(uuid, text)`, defined in the Supabase migration `admin_staff_management`; only authenticated administrators can execute it. The first admin must be promoted manually by the project owner after creating an account:
+The profile schema is in `supabase/schema.sql`. It creates public player profiles, profile ownership policies, a signup trigger, and database-enforced role restrictions. After the player-stats setup, apply `supabase/level-reordering-profile-customization.sql` to add secure level movement, automatic position-to-points synchronization, and profile avatar choices. Admin role management is provided by `public.admin_set_profile_role(uuid, text)`, defined in the Supabase migration `admin_staff_management`; only authenticated administrators can execute it. The first admin must be promoted manually by the project owner after creating an account:
 
 ```sql
 update public.profiles set role = 'admin' where username = 'your_username';
