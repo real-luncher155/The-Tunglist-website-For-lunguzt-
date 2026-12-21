@@ -367,6 +367,8 @@ as $$
 declare
   actor_role text;
   target_role text;
+  existing_username text;
+  existing_display_name text;
   clean_username text;
   clean_display_name text;
 begin
@@ -407,7 +409,8 @@ begin
       using errcode = '22023';
   end if;
 
-  select role into target_role
+  select role, username, display_name
+  into target_role, existing_username, existing_display_name
   from public.profiles
   where id = p_target_user_id;
 
@@ -421,15 +424,25 @@ begin
       using errcode = '42501';
   end if;
 
-  update public.profiles
-  set username = clean_username,
-      display_name = clean_display_name,
-      name_locked = true
-  where id = p_target_user_id;
-
-  if not found then
-    raise exception 'That player account could not be found.'
-      using errcode = 'P0002';
+  -- Enforce one-field-at-a-time changes at the database boundary.
+  if clean_username is distinct from existing_username
+    and clean_display_name is distinct from existing_display_name
+  then
+    raise exception 'Change the display name and username separately.'
+      using errcode = '22023';
+  elsif clean_username is distinct from existing_username then
+    update public.profiles
+    set username = clean_username,
+        name_locked = true
+    where id = p_target_user_id;
+  elsif clean_display_name is distinct from existing_display_name then
+    update public.profiles
+    set display_name = clean_display_name,
+        name_locked = true
+    where id = p_target_user_id;
+  else
+    raise exception 'No name changes were provided.'
+      using errcode = '22023';
   end if;
 end;
 $$;
