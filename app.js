@@ -470,24 +470,66 @@ async function managePlayerAction(action, userId, button) {
         p_new_username: body.username,
         p_new_display_name: body.displayName
       });
+
       if (result.error) {
+        console.error("Rename RPC failed:", result.error);
         if (result.error.code === "23505") throw new Error("That username is already taken.");
-        throw result.error;
+        const detail = [result.error.message, result.error.details, result.error.hint]
+          .filter(Boolean)
+          .join(" ");
+        throw new Error((result.error.code ? "[" + result.error.code + "] " : "") +
+          (detail || "The database rejected the rename."));
       }
-      showToast("Player renamed successfully. Their public name is now locked.");
+
+      // Read the profile back so the UI only reports success after verifying
+      // that the database stored the exact values requested.
+      const verifyResult = await supabaseClient
+        .from("profiles")
+        .select("id, username, display_name, role")
+        .eq("id", userId)
+        .single();
+
+      if (verifyResult.error) {
+        console.error("Rename succeeded but profile verification failed:", verifyResult.error);
+        throw new Error("The rename request was accepted, but the site could not verify the saved profile. Refresh the page to check it.");
+      }
+
+      const savedProfile = verifyResult.data;
+      if (savedProfile.username !== body.username || savedProfile.display_name !== body.displayName) {
+        console.error("Rename verification returned unexpected values:", savedProfile);
+        throw new Error("The database did not save the requested username and display name.");
+      }
+
+      playerManagementProfiles = playerManagementProfiles.map(function (item) {
+        return item.id === userId ? { ...item, ...savedProfile } : item;
+      });
+      renderPlayerManagement();
+      showToast("Rename saved and verified for @" + savedProfile.username + ".");
+
+      // These are secondary refreshes. They should not turn a successful rename
+      // into an apparent failure if another page section has a temporary error.
+      const refreshTasks = [loadPlayerStats(), loadStaffProfiles()];
+      if (userId === currentUser.id) {
+        refreshTasks.push((async function () {
+          await loadCurrentProfile();
+          renderAccountDetails();
+          syncAccountHeader();
+        })());
+      }
+      const refreshResults = await Promise.allSettled(refreshTasks);
+      refreshResults.forEach(function (refreshResult) {
+        if (refreshResult.status === "rejected") {
+          console.warn("A page section could not refresh after the rename:", refreshResult.reason);
+        }
+      });
     } else {
       const result = await supabaseClient.functions.invoke("manage-player", { body: body });
       if (result.error) throw result.error;
       if (result.data && result.data.error) throw new Error(result.data.error);
       showToast((result.data && result.data.message) || "Player updated.");
-    }
-    await loadPlayerManagementProfiles();
-    await loadPlayerStats();
-    await loadStaffProfiles();
-    if (userId === currentUser.id && action === "rename") {
-      await loadCurrentProfile();
-      renderAccountDetails();
-      syncAccountHeader();
+      await loadPlayerManagementProfiles();
+      await loadPlayerStats();
+      await loadStaffProfiles();
     }
   } catch (error) {
     console.error("Player management action failed:", error);
