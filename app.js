@@ -400,14 +400,16 @@ function renderPlayerManagement() {
       ? '<button class="player-action-button lift" type="button" data-player-action="lift" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Lift restriction</button>'
       : '<button class="player-action-button timeout" type="button" data-player-action="timeout" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Timeout</button>' +
         '<button class="player-action-button ban" type="button" data-player-action="ban" data-player-id="' + escapeHtml(profile.id) + '"' + (!canSanctionTarget ? ' disabled' : '') + '>Ban</button>';
-    const renameDisabled = currentProfile.role !== "admin" && ["admin", "moderator"].includes(profile.role);
+    const nameChangeDisabled = currentProfile.role !== "admin" && ["admin", "moderator"].includes(profile.role);
     return '<article class="player-management-row"><div class="player-management-person">' +
       profileAvatarMarkup(profile, "player-management-avatar") +
       '<div><b>' + escapeHtml(displayName) + '</b><span>@' + escapeHtml(profile.username) + ' · ' +
       escapeHtml(profile.role) + (isSelf ? ' · YOU' : '') + '</span><small class="player-sanction-state ' + statusClass + '">' +
       escapeHtml(statusText) + '</small></div></div><div class="player-management-actions">' +
       '<button class="player-action-button rename" type="button" data-player-action="rename" data-player-id="' + escapeHtml(profile.id) + '"' +
-      (renameDisabled ? ' disabled' : '') + '>Rename</button>' + actionButtons + '</div></article>';
+      (nameChangeDisabled ? ' disabled' : '') + '>Change display name</button>' +
+      '<button class="player-action-button username" type="button" data-player-action="username" data-player-id="' + escapeHtml(profile.id) + '"' +
+      (nameChangeDisabled ? ' disabled' : '') + '>Change username</button>' + actionButtons + '</div></article>';
   }).join("");
 }
 
@@ -418,6 +420,15 @@ async function managePlayerAction(action, userId, button) {
   const body = { action: action, targetUserId: userId };
 
   if (action === "rename") {
+    const newDisplayName = window.prompt("New public display name (up to 40 characters):", profile.display_name || "");
+    if (newDisplayName === null) return;
+    if (newDisplayName.trim().length > 40) {
+      showToast("Display names can be up to 40 characters.");
+      return;
+    }
+    body.username = profile.username;
+    body.displayName = newDisplayName.trim();
+  } else if (action === "username") {
     const username = window.prompt("New username (3–24 letters, numbers or underscores):", profile.username);
     if (username === null) return;
     const cleanUsername = username.trim().toLowerCase();
@@ -425,14 +436,8 @@ async function managePlayerAction(action, userId, button) {
       showToast("Username must be 3–24 characters: letters, numbers or underscores.");
       return;
     }
-    const newDisplayName = window.prompt("New public display name (up to 40 characters):", profile.display_name || "");
-    if (newDisplayName === null) return;
-    if (newDisplayName.trim().length > 40) {
-      showToast("Display names can be up to 40 characters.");
-      return;
-    }
     body.username = cleanUsername;
-    body.displayName = newDisplayName.trim();
+    body.displayName = profile.display_name || "";
   } else if (action === "timeout") {
     const duration = window.prompt("Timeout length in hours (1–720):", "24");
     if (duration === null) return;
@@ -504,7 +509,9 @@ async function managePlayerAction(action, userId, button) {
         return item.id === userId ? { ...item, ...savedProfile } : item;
       });
       renderPlayerManagement();
-      showToast("Rename saved and verified for @" + savedProfile.username + ".");
+      showToast(action === "username"
+        ? "Username updated to @" + savedProfile.username + "."
+        : "Display name updated to " + (savedProfile.display_name || savedProfile.username) + ".");
 
       // These are secondary refreshes. They should not turn a successful rename
       // into an apparent failure if another page section has a temporary error.
