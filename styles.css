@@ -267,3 +267,5 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
 .player-action-button.lift{border-color:rgba(119,230,178,.3);color:var(--success)}
 .player-action-button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:680px){.player-management-row{align-items:flex-start;flex-direction:column}.player-management-actions{justify-content:flex-start}.accepted-review-group .review-actions{min-width:0}}
+
+.player-action-button.username{border-color:rgba(98,217,245,.3);color:#62d9f5}
