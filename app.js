@@ -24,6 +24,12 @@ let selectedProfileRunsError = null;
 let selectedProfileRunsRequest = 0;
 let currentSanction = null;
 let playerManagementProfiles = [];
+let selectedLevelId = null;
+let selectedLevelVictors = [];
+let selectedLevelVictorsForId = null;
+let selectedLevelVictorsLoading = false;
+let selectedLevelVictorsError = null;
+let selectedLevelVictorsRequest = 0;
 
 function readStorage(key, fallback) {
   try {
@@ -50,6 +56,7 @@ let toastTimer;
 
 const elements = {
   leaderboardBody: document.getElementById("leaderboard-body"),
+  levelDetailContent: document.getElementById("level-detail-content"),
   search: document.getElementById("search-input"),
   filter: document.getElementById("category-filter"),
   levelCount: document.getElementById("stat-level-count"),
@@ -149,7 +156,7 @@ function renderLeaderboard() {
     .map(function (level, index) { return { ...level, position: index + 1 }; })
     .filter(function (level) {
       const matchesSearch = [level.name, level.gd_id, level.creator, level.verifier].some(function (value) {
-        return String(value).toLowerCase().includes(searchTerm);
+        return String(value || "").toLowerCase().includes(searchTerm);
       });
       const matchesFilter = filter === "all" || (filter === "top10" && level.position <= 10) || (filter === "top25" && level.position <= 25);
       return matchesSearch && matchesFilter;
@@ -162,21 +169,276 @@ function renderLeaderboard() {
 
   elements.leaderboardBody.innerHTML = visibleLevels.map(function (level) {
     const rankClass = level.position <= 3 ? "rank-" + level.position : "rank-other";
+    const selectedClass = level.id === selectedLevelId ? " is-selected" : "";
     const actions = canModerate()
       ? '<div class="level-actions">' +
         '<button class="level-action-button" type="button" data-move-level="' + escapeHtml(level.id) + '" data-move-direction="up" aria-label="Move ' + escapeHtml(level.name) + ' up" title="Move up"' + (level.position === 1 ? ' disabled' : '') + '>↑</button>' +
         '<button class="level-action-button" type="button" data-move-level="' + escapeHtml(level.id) + '" data-move-direction="down" aria-label="Move ' + escapeHtml(level.name) + ' down" title="Move down"' + (level.position === levels.length ? ' disabled' : '') + '>↓</button>' +
         '<button class="level-action-button delete" type="button" data-delete-level="' + escapeHtml(level.id) + '" aria-label="Delete ' + escapeHtml(level.name) + '" title="Delete level">×</button>' +
         '</div>'
-      : '';
-    return '<article class="level-row">' +
+      : '<span class="level-row-action-spacer" aria-hidden="true"></span>';
+
+    return '<article class="level-row' + selectedClass + '">' +
       '<div class="rank-cell ' + rankClass + '">#' + level.position + '</div>' +
-      '<div class="level-name-wrap"><span class="level-title">' + escapeHtml(level.name) + '</span><span class="level-subtitle">EXTREME DEMON</span></div>' +
-      '<span class="level-id">' + escapeHtml(level.gd_id || "—") + '</span>' +
-      '<span class="table-person creator">' + escapeHtml(level.creator) + '</span>' +
-      '<span class="table-person verifier">' + escapeHtml(level.verifier) + '</span>' +
+      '<button class="level-open-button" type="button" data-open-level="' + escapeHtml(level.id) + '" aria-pressed="' + (level.id === selectedLevelId ? "true" : "false") + '">' +
+        '<span class="level-name-wrap"><span class="level-title">' + escapeHtml(level.name) + '</span>' +
+        '<span class="level-subtitle">' + (level.gd_id ? 'GD ID ' + escapeHtml(level.gd_id) : 'LEVEL ID NOT SET') +
+        ' <span class="level-row-creator">· ' + escapeHtml(level.creator || "Creator unknown") + '</span></span></span>' +
+      '</button>' +
       '<span class="points">' + escapeHtml(level.points || 0) + '</span>' + actions + '</article>';
   }).join("");
+}
+
+function safeShowcaseEmbedUrl(value) {
+  const safeUrl = safeHttpsUrl(value);
+  if (!safeUrl) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(safeUrl);
+  } catch (error) {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+  let videoId = null;
+
+  if (host === "youtu.be") {
+    videoId = parsed.pathname.split("/").filter(Boolean)[0] || null;
+  } else if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+    videoId = parsed.searchParams.get("v");
+    if (!videoId) {
+      const match = parsed.pathname.match(/^\\/(?:embed|shorts)\\/([a-zA-Z0-9_-]+)/);
+      if (match) videoId = match[1];
+    }
+  }
+
+  if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+    return "https://www.youtube-nocookie.com/embed/" + videoId;
+  }
+
+  if (host === "vimeo.com" || host === "player.vimeo.com") {
+    const match = parsed.pathname.match(/\\/(?:video\\/)?([0-9]+)/);
+    if (match) return "https://player.vimeo.com/video/" + match[1];
+  }
+
+  return null;
+}
+
+function renderLevelDetails() {
+  if (!elements.levelDetailContent) return;
+
+  const level = levels.find(function (item) { return item.id === selectedLevelId; });
+  if (!level) {
+    elements.levelDetailContent.innerHTML = '<div class="level-detail-empty"><span class="level-detail-empty-icon">◇</span><b>Select a level</b><p>Choose an entry from the list to inspect its details, showcase and accepted victors.</p></div>';
+    return;
+  }
+
+  if (selectedLevelVictorsForId !== level.id) {
+    selectedLevelVictorsForId = level.id;
+    selectedLevelVictors = [];
+    selectedLevelVictorsError = null;
+    selectedLevelVictorsLoading = Boolean(supabaseClient);
+    if (supabaseClient) loadSelectedLevelVictors(level.id);
+  }
+
+  const rank = levels.findIndex(function (item) { return item.id === level.id; }) + 1;
+  const showcaseUrl = safeHttpsUrl(level.showcase_url || "");
+  const embedUrl = showcaseUrl ? safeShowcaseEmbedUrl(showcaseUrl) : null;
+  let showcaseMarkup = '<div class="level-no-showcase"><span>▶</span><div><b>No showcase added yet</b><small>The list team can add a verification video or showcase link.</small></div></div>';
+
+  if (showcaseUrl && embedUrl) {
+    showcaseMarkup = '<div class="level-showcase-frame"><iframe src="' + escapeHtml(embedUrl) +
+      '" title="' + escapeHtml(level.name) + ' verification video or showcase" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' +
+      '<a class="level-showcase-link" href="' + escapeHtml(showcaseUrl) + '" target="_blank" rel="noopener noreferrer">Open showcase in new tab ↗</a>';
+  } else if (showcaseUrl) {
+    showcaseMarkup = '<a class="level-showcase-external" href="' + escapeHtml(showcaseUrl) +
+      '" target="_blank" rel="noopener noreferrer">▶ Watch verification video / showcase ↗</a>';
+  }
+
+  const showcaseAction = canModerate()
+    ? '<button class="level-detail-edit-button" type="button" data-edit-level-showcase="' + escapeHtml(level.id) + '">' +
+      (showcaseUrl ? 'Change showcase' : 'Add showcase') + '</button>'
+    : '';
+
+  let victorsMarkup = "";
+  if (selectedLevelVictorsLoading) {
+    victorsMarkup = '<div class="level-victors-empty">Loading accepted victors…</div>';
+  } else if (selectedLevelVictorsError) {
+    victorsMarkup = '<div class="level-victors-empty">' + escapeHtml(selectedLevelVictorsError) + '</div>';
+  } else if (selectedLevelVictors.length === 0) {
+    victorsMarkup = '<div class="level-victors-empty">No accepted victors recorded yet.</div>';
+  } else {
+    victorsMarkup = selectedLevelVictors.map(function (victor) {
+      const displayName = victor.display_name || victor.username || ("Player " + String(victor.user_id).slice(0, 8));
+      const proofUrl = safeHttpsUrl(victor.video_url);
+      const proofMarkup = proofUrl
+        ? '<a href="' + escapeHtml(proofUrl) + '" target="_blank" rel="noopener noreferrer">Proof ↗</a>'
+        : '';
+      return '<article class="level-victor-row"><div><b>' + escapeHtml(displayName) + '</b>' +
+        '<span>@' + escapeHtml(victor.username || "unknown") + ' · ' +
+        escapeHtml(new Date(victor.created_at).toLocaleDateString()) + '</span></div>' + proofMarkup + '</article>';
+    }).join("");
+  }
+
+  elements.levelDetailContent.innerHTML =
+    '<div class="level-detail-topline"><span class="eyebrow"><span class="eyebrow-line"></span> LEVEL PROFILE</span><span class="level-detail-position">RANK #' + rank + '</span></div>' +
+    '<h3 class="level-detail-title">' + escapeHtml(level.name) + '</h3>' +
+    '<p class="level-detail-subtitle">EXTREME DEMON · THE TUNGLIST</p>' +
+    '<div class="level-detail-metrics">' +
+      '<div><span>LIST POSITION</span><b>#' + rank + '</b></div>' +
+      '<div><span>LIST POINTS</span><b>' + escapeHtml(level.points || 0) + '</b></div>' +
+      '<div><span>ACCEPTED VICTORS</span><b>' + selectedLevelVictors.length + (selectedLevelVictorsLoading ? '…' : '') + '</b></div>' +
+    '</div>' +
+    '<div class="level-detail-meta">' +
+      '<div><span>GEOMETRY DASH ID</span><b>' + escapeHtml(level.gd_id || "Not set") + '</b>' +
+        (level.gd_id ? '<button class="level-copy-id" type="button" data-copy-level-id="' + escapeHtml(level.gd_id) + '">Copy ID</button>' : '') + '</div>' +
+      '<div><span>CREATOR(S)</span><b>' + escapeHtml(level.creator || "Not provided") + '</b></div>' +
+      '<div><span>VERIFIER</span><b>' + escapeHtml(level.verifier || "Not provided") + '</b></div>' +
+    '</div>' +
+    '<section class="level-detail-section"><div class="level-detail-section-heading"><div><span class="eyebrow"><span class="eyebrow-line"></span> VIDEO</span><h4>Verification / showcase</h4></div>' + showcaseAction + '</div>' +
+      showcaseMarkup + '</section>' +
+    '<section class="level-detail-section level-victors-section"><div class="level-detail-section-heading"><div><span class="eyebrow"><span class="eyebrow-line"></span> COMPLETIONS</span><h4>Victors</h4></div><span class="level-victor-count">' + selectedLevelVictors.length + '</span></div>' +
+      '<div class="level-victors-list">' + victorsMarkup + '</div></section>';
+}
+
+async function loadSelectedLevelVictors(levelId) {
+  if (!supabaseClient) {
+    selectedLevelVictorsLoading = false;
+    return;
+  }
+
+  const requestId = ++selectedLevelVictorsRequest;
+  selectedLevelVictorsLoading = true;
+  const result = await supabaseClient
+    .from("public_player_runs")
+    .select("user_id, video_url, created_at")
+    .eq("level_id", String(levelId))
+    .eq("status", "accepted")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (requestId !== selectedLevelVictorsRequest || selectedLevelId !== levelId) return;
+  if (result.error) {
+    console.error("Could not load accepted victors for this level:", result.error);
+    selectedLevelVictors = [];
+    selectedLevelVictorsError = "Could not load victors right now.";
+    selectedLevelVictorsLoading = false;
+    renderLevelDetails();
+    return;
+  }
+
+  const uniqueRuns = [];
+  const seenUsers = new Set();
+  (result.data || []).forEach(function (run) {
+    if (!seenUsers.has(run.user_id)) {
+      seenUsers.add(run.user_id);
+      uniqueRuns.push(run);
+    }
+  });
+
+  const userIds = uniqueRuns.map(function (run) { return run.user_id; });
+  let profilesById = new Map();
+  if (userIds.length) {
+    const profilesResult = await supabaseClient
+      .from("profiles")
+      .select("id, username, display_name")
+      .in("id", userIds);
+
+    if (requestId !== selectedLevelVictorsRequest || selectedLevelId !== levelId) return;
+    if (profilesResult.error) {
+      console.error("Could not load victor profiles:", profilesResult.error);
+    } else {
+      profilesById = new Map((profilesResult.data || []).map(function (profile) {
+        return [profile.id, profile];
+      }));
+    }
+  }
+
+  selectedLevelVictors = uniqueRuns.map(function (run) {
+    const profile = profilesById.get(run.user_id) || {};
+    return {
+      user_id: run.user_id,
+      username: profile.username || "",
+      display_name: profile.display_name || "",
+      video_url: run.video_url,
+      created_at: run.created_at
+    };
+  });
+  selectedLevelVictorsError = null;
+  selectedLevelVictorsLoading = false;
+  renderLevelDetails();
+}
+
+function invalidateSelectedLevelVictors() {
+  selectedLevelVictorsForId = null;
+  selectedLevelVictors = [];
+  selectedLevelVictorsLoading = false;
+  selectedLevelVictorsError = null;
+  if (selectedLevelId) renderLevelDetails();
+}
+
+function selectLeaderboardLevel(levelId) {
+  if (!levels.some(function (item) { return item.id === levelId; })) return;
+  if (selectedLevelId !== levelId) {
+    selectedLevelId = levelId;
+    selectedLevelVictorsForId = null;
+    selectedLevelVictors = [];
+    selectedLevelVictorsLoading = false;
+    selectedLevelVictorsError = null;
+    selectedLevelVictorsRequest++;
+  }
+  renderLeaderboard();
+  renderLevelDetails();
+}
+
+async function editLevelShowcase(levelId, button) {
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    showToast("Only moderators and administrators can edit level showcases.");
+    return;
+  }
+
+  const level = levels.find(function (item) { return item.id === levelId; });
+  if (!level) return;
+  const response = window.prompt(
+    "Paste an HTTPS verification video or showcase URL. Leave blank to remove it:",
+    level.showcase_url || ""
+  );
+  if (response === null) return;
+
+  const rawUrl = response.trim();
+  const showcaseUrl = rawUrl ? safeHttpsUrl(rawUrl) : null;
+  if (rawUrl && !showcaseUrl) {
+    showToast("Please enter a valid HTTPS video or showcase URL.");
+    return;
+  }
+
+  if (button) button.disabled = true;
+  try {
+    const result = await supabaseClient.rpc("set_list_level_showcase", {
+      p_level_id: levelId,
+      p_showcase_url: showcaseUrl
+    });
+    if (result.error) throw result.error;
+
+    level.showcase_url = showcaseUrl;
+    renderLevelDetails();
+    showToast(showcaseUrl ? "Level showcase updated." : "Level showcase removed.");
+  } catch (error) {
+    console.error("Could not update level showcase:", error);
+    showToast(error.message || "Could not update this level's showcase.");
+    if (button) button.disabled = false;
+  }
+}
+
+async function copyLevelId(levelId) {
+  try {
+    await navigator.clipboard.writeText(String(levelId));
+    showToast("Geometry Dash level ID copied.");
+  } catch (error) {
+    console.error("Could not copy level ID:", error);
+    showToast("Could not copy the ID. Select and copy it manually.");
+  }
 }
 
 function renderStats() {
@@ -731,6 +993,7 @@ async function loadRunSubmissions() {
     submissions = result.data || [];
   }
 
+  invalidateSelectedLevelVictors();
   renderModeration();
   renderMySubmissions();
   renderStats();
@@ -795,6 +1058,7 @@ function renderModeration() {
 
 function refreshUI() {
   renderLeaderboard();
+  renderLevelDetails();
   renderSubmissionOptions();
   renderModeration();
   renderMySubmissions();
@@ -805,13 +1069,17 @@ function refreshUI() {
 async function loadLevels() {
   if (!supabaseClient) {
     levels = starterLevels.slice();
+    if (!levels.some(function (item) { return item.id === selectedLevelId; })) {
+      selectedLevelId = levels.length ? levels[0].id : null;
+      selectedLevelVictorsForId = null;
+    }
     refreshUI();
     return;
   }
 
   const result = await supabaseClient
     .from("list_levels")
-    .select("id, gd_id, name, creator, verifier, position, points")
+    .select("id, gd_id, name, creator, verifier, position, points, showcase_url")
     .order("position", { ascending: true });
 
   if (result.error) {
@@ -821,6 +1089,11 @@ async function loadLevels() {
   }
 
   levels = result.data || [];
+  if (!levels.some(function (item) { return item.id === selectedLevelId; })) {
+    selectedLevelId = levels.length ? levels[0].id : null;
+    selectedLevelVictorsForId = null;
+    selectedLevelVictorsRequest++;
+  }
   refreshUI();
 }
 
@@ -964,6 +1237,11 @@ if (elements.statsList) elements.statsList.addEventListener("click", function (e
 });
 document.getElementById("add-level-button").addEventListener("click", openAddLevelDialog);
 elements.leaderboardBody.addEventListener("click", function (event) {
+  const openButton = event.target.closest("[data-open-level]");
+  if (openButton) {
+    selectLeaderboardLevel(openButton.dataset.openLevel);
+    return;
+  }
   const moveButton = event.target.closest("[data-move-level]");
   if (moveButton) {
     moveLevel(moveButton.dataset.moveLevel, moveButton.dataset.moveDirection, moveButton);
@@ -972,6 +1250,17 @@ elements.leaderboardBody.addEventListener("click", function (event) {
   const deleteButton = event.target.closest("[data-delete-level]");
   if (deleteButton) deleteLevel(deleteButton.dataset.deleteLevel);
 });
+if (elements.levelDetailContent) {
+  elements.levelDetailContent.addEventListener("click", function (event) {
+    const editButton = event.target.closest("[data-edit-level-showcase]");
+    if (editButton) {
+      editLevelShowcase(editButton.dataset.editLevelShowcase, editButton);
+      return;
+    }
+    const copyButton = event.target.closest("[data-copy-level-id]");
+    if (copyButton) copyLevelId(copyButton.dataset.copyLevelId);
+  });
+}
 document.getElementById("close-dialog").addEventListener("click", function () { elements.addLevelDialog.close(); });
 document.getElementById("cancel-add-level").addEventListener("click", function () { elements.addLevelDialog.close(); });
 
