@@ -719,3 +719,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .level-detail-meta>div { padding:8px 0; }
   .level-detail-title { font-size:26px; }
 }
+
+
+/* The Tunglist quote now fills the open space below the level browser. */
+.list-quote {
+  display: block;
+  margin-top: 42px;
+  padding: 12px 8px 8px;
+  max-width: 390px;
+}
+.list-quote .quote-mark { font-size: 39px; }
+.list-quote p {
+  margin: -5px 0 12px;
+  color: #d6d3d1;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+.list-quote .quote-caption { font-size: 8px; letter-spacing: .16em; }
+@media (max-width: 760px) {
+  .list-quote { display: block; margin-top: 28px; padding-left: 4px; }
+  .list-quote p { font-size: 15px; }
+}
