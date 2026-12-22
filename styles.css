@@ -698,7 +698,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:760px) {
   .leaderboard-layout { grid-template-columns:1fr; }
   .leaderboard-main { grid-column:1; grid-row:1; }
-  .list-sidebar { grid-column:1; grid-row:2; position:static; }
+  .list-sidebar { display:flex; flex-direction:column; grid-column:1; grid-row:2; position:static; }
   .level-detail-card { padding:19px; }
   .level-detail-meta { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .level-detail-meta>div { padding:10px 0; }
