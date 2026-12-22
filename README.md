@@ -41,7 +41,7 @@ Open the folder in VS Code and run \`index.html\` with the Live Server extension
 
 Run proofs are submitted by signed-in players as HTTPS video links. Each record is stored in `public.run_submissions` with the submitting profile, selected level snapshot, notes, status and review metadata. Public player profiles show pending and accepted runs with their proof links; rejected runs disappear from public history. This is served through a separate public-history mirror table that contains only display fields, while the original submissions table keeps its existing owner/moderator access and private notes/review details. Admins and moderators can read the pending queue and decide each run once. Row Level Security enforces these rules in the database; hiding the moderation tab is only a UI convenience.
 
-Apply `supabase/run-submissions.sql` in the Supabase SQL Editor if the migration has not already been applied. For an existing installation, apply `supabase/public-player-runs.sql` to enable public profile history. The schema grants access explicitly because automatic Data API grants are disabled. Direct video uploads are not included yet; this version stores public HTTPS video links.
+Apply `supabase/run-submissions.sql` in the Supabase SQL Editor if the migration has not already been applied. For an existing installation, apply `supabase/public-player-runs.sql` to enable public profile history, then apply `supabase/level-details.sql` to add level showcases and accepted-victor details. The schema grants access explicitly because automatic Data API grants are disabled. Direct video uploads are not included yet; this version stores public HTTPS video links.
 
 ## Player moderation tools
 
