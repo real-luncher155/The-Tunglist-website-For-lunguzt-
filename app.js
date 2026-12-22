@@ -200,7 +200,7 @@ function safeShowcaseEmbedUrl(value) {
     return null;
   }
 
-  const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
   let videoId = null;
 
   if (host === "youtu.be") {
@@ -208,7 +208,7 @@ function safeShowcaseEmbedUrl(value) {
   } else if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
     videoId = parsed.searchParams.get("v");
     if (!videoId) {
-      const match = parsed.pathname.match(/^\\/(?:embed|shorts)\\/([a-zA-Z0-9_-]+)/);
+      const match = parsed.pathname.match(/^\/(?:embed|shorts)\/([a-zA-Z0-9_-]+)/);
       if (match) videoId = match[1];
     }
   }
@@ -218,7 +218,7 @@ function safeShowcaseEmbedUrl(value) {
   }
 
   if (host === "vimeo.com" || host === "player.vimeo.com") {
-    const match = parsed.pathname.match(/\\/(?:video\\/)?([0-9]+)/);
+    const match = parsed.pathname.match(/\/(?:video\/)?([0-9]+)/);
     if (match) return "https://player.vimeo.com/video/" + match[1];
   }
 
