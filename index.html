@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0e0f13">
   <meta name="description" content="The Tunglist — a community-driven Geometry Dash demon leaderboard.">
-  <title>The Tunglist — Extreme Demon List</title>
+  <title>The Tunglist — Tung Challenge List</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -43,8 +43,8 @@
     <section class="hero">
       <div class="hero-copy">
         <div class="eyebrow"><span class="eyebrow-line"></span> GEOMETRY DASH · COMMUNITY RANKINGS</div>
-        <h1>THE EXTREME<br><span>DEMON</span> LIST<span class="hero-period">.</span></h1>
-        <p class="hero-description">A community-ranked home for Geometry Dash's hardest challenges. Explore the list, share your completions, and help shape the rankings.</p>
+        <h1>THE TUNG<br><span>DEMON</span> LIST<span class="hero-period">.</span></h1>
+        <p class="hero-description">All of the Geometry Dash levels all in one place, ranked from hardest to easiest.</p>
         <div class="hero-actions">
           <button class="primary-button" data-view="leaderboard">Explore the list <span>↓</span></button>
           <button class="text-button" data-view="submit">Submit your achievement <span>↗</span></button>
@@ -100,7 +100,7 @@
             <div class="side-meta-row"><span>RUN REVIEWS</span><b>MANUAL</b></div>
           </div>
           <div class="side-card rules-card">
-            <div class="rules-icon">✳</div><div class="rules-content"><h3>Want to get on the list?</h3><p>Beat a listed level and send the moderators your video proof.</p><button class="inline-link" data-view="submit">Submit a run <span>↗</span></button></div>
+            <div class="rules-icon">✳</div><div class="rules-content"><h3>Want to become a tung player?</h3><p>Beat a list level and submit your run your.</p><button class="inline-link" data-view="submit">Submit a run <span>↗</span></button></div>
           </div>
         </aside>
       </div>
@@ -114,40 +114,40 @@
           <label class="field-label">SUBMITTING AS</label><div class="account-readonly" id="submission-account-name">Sign in to submit a run</div>
           <label class="field-label" for="submission-level">COMPLETED LEVEL</label><select class="text-input" id="submission-level" name="levelId" required></select>
           <label class="field-label" for="video-url">VIDEO PROOF URL</label><input class="text-input" id="video-url" name="videoUrl" type="url" placeholder="https://youtu.be/..." required>
-          <p class="field-hint">Paste a publicly accessible HTTPS video link (YouTube, Twitch, or another video host). You must be signed in to submit.</p>
+          <p class="field-hint">Paste a publicly accessible HTTPS video link (YouTube, Twitch, Medal, or another video host). You must be signed in to submit.</p>
           <label class="field-label" for="submission-notes">NOTES <span class="optional-label">OPTIONAL</span></label><textarea class="text-input textarea-input" id="submission-notes" name="notes" maxlength="500" rows="4" placeholder="Anything the moderators should know?"></textarea>
           <button class="primary-button form-submit" type="submit">Send for review <span>↗</span></button>
-          <p class="form-disclaimer">Submissions are saved to the Tunglist database and reviewed by list moderators.</p>
+          <p class="form-disclaimer">Your submission may get accepted while hacking but the list team may revoke it in the future.</p>
         </form>
         <aside class="content-card process-card">
           <div class="eyebrow"><span class="eyebrow-line"></span> WHAT HAPPENS NEXT?</div><h3>From submission<br>to verification.</h3>
-          <div class="process-step"><span>01</span><div><b>Submit your proof</b><p>Provide your player name, the level and a video.</p></div></div>
-          <div class="process-step"><span>02</span><div><b>Moderator review</b><p>A list moderator checks the footage and submission details.</p></div></div>
-          <div class="process-step"><span>03</span><div><b>Decision</b><p>You'll see whether the run was accepted or rejected.</p></div></div>
-          <div class="process-note"><span>ⓘ</span><p>Make sure your video is viewable and clearly shows the completion.</p></div>
+          <div class="process-step"><span>01</span><div><b>Submit your proof</b><p>Provide your username, the level completed and a video proof of the completion.</p></div></div>
+          <div class="process-step"><span>02</span><div><b>Moderator review</b><p>A list moderator checks the footage whether it's legitamite or not.</p></div></div>
+          <div class="process-step"><span>03</span><div><b>Decision</b><p>Once the moderators decide your run is legitamite/ilegitamite, they will either mark you as a victor, or decline your completion.</p></div></div>
+          <div class="process-note"><span>ⓘ</span><p>Make sure your video is at least 360p 30fps and has loud an clear clicks (Mods that add clicking sounds in-game are marked as ilegitamite proof).</p></div>
         </aside>
       </div>
-      <div class="my-submissions-section"><div class="subsection-heading"><h3>Your submissions</h3><p>Track the review status of runs submitted from your account.</p></div><div id="my-submissions" class="my-submissions-list"><div class="empty-state">Sign in to view your submissions.</div></div></div>
+      <div class="my-submissions-section"><div class="subsection-heading"><h3>Your submissions</h3><p>Track the review status of your runs submitted.</p></div><div id="my-submissions" class="my-submissions-list"><div class="empty-state">Sign in to view your submissions.</div></div></div>
     </section>
 
     <section class="view-panel" id="view-moderation">
-      <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> STAFF WORKSPACE</div><h2>Run reviews<span class="heading-dot">.</span></h2><p class="section-description">Review player submissions and record a decision.</p></div><div class="review-total"><span id="pending-count">0</span><small>PENDING</small></div></div>
-      <p class="section-description moderation-intro">Pending runs submitted by players. Review the proof and record a decision.</p>
+      <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> STAFF WORKSPACE</div><h2>Run reviews<span class="heading-dot">.</span></h2><p class="section-description">Review player submissions.</p></div><div class="review-total"><span id="pending-count">0</span><small>PENDING</small></div></div>
+      <p class="section-description moderation-intro">Make sure every player is handled the exact same.</p>
       <div class="moderation-list" id="moderation-list"></div>
     </section>
 
     <section class="view-panel" id="view-staff">
       <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> THE PEOPLE BEHIND THE LIST</div><h2>Our staff<span class="heading-dot">.</span></h2><p class="section-description">The community members keeping the list running.</p></div></div>
-      <div class="staff-intro"><div class="staff-emblem">T</div><div><b>A community effort.</b><p>List decisions, run reviews and community support are handled by the team.</p></div></div>
+      <div class="staff-intro"><div class="staff-emblem">T</div><div><b>A community effort.</b><p>List decisions, run reviews and support are handled by the team.</p></div></div>
       <div class="staff-grid" id="staff-grid"></div>
-      <p class="list-footnote staff-footnote">Staff profiles are loaded from the Tunglist database.</p>
+      <p class="list-footnote staff-footnote">The list of our staff members may change due to us adding more people.</p>
     </section>
     <section class="view-panel" id="view-stats">
       <div class="section-heading">
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span> COMMUNITY COMPETITION</div>
           <h2>Player stats<span class="heading-dot">.</span></h2>
-          <p class="section-description">See who's earning the most points across the Tunglist.</p>
+          <p class="section-description">Check out the best players on the Tunglist.</p>
         </div>
       </div>
       <div class="stats-overview">
@@ -161,41 +161,41 @@
           <div id="player-stats-list" class="player-stats-list"><div class="empty-state">Loading player statistics…</div></div>
         </section>
         <aside class="player-stats-detail" id="player-stats-detail">
-          <div class="empty-state">Select a player to view their statistics.</div>
+          <div class="empty-state">Select a player to view their stats.</div>
         </aside>
       </div>
-      <p class="list-footnote">Only accepted runs count. Each level awards its current leaderboard points once per player.</p>
+      <p class="list-footnote">Each level awards its current leaderboard points once per player.</p>
     </section>
     <section class="view-panel" id="view-staff-management">
       <div class="section-heading">
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span> ADMINISTRATION</div>
           <h2>Staff management<span class="heading-dot">.</span></h2>
-          <p class="section-description">Search registered players and manage their Tunglist roles.</p>
+          <p class="section-description">Search players and manage their roles.</p>
         </div>
       </div>
-      <div class="staff-manager-notice"><b>Administrator access only.</b><p>Role changes are checked by Supabase. Players cannot promote themselves, and the final administrator cannot be demoted.</p></div>
+      <div class="staff-manager-notice"><b>Administrator access only.</b><p>Players cannot promote themselves, and the final administrator cannot be demoted.</p></div>
       <label class="search-box staff-manager-search"><span aria-hidden="true">⌕</span><input id="staff-manager-search" type="search" placeholder="Search username, display name or role…" autocomplete="off"></label>
-      <div id="staff-manager-list" class="staff-manager-list"><div class="staff-empty">Loading player accounts…</div></div>
+      <div id="staff-manager-list" class="staff-manager-list"><div class="staff-empty">Loading accounts…</div></div>
     </section>
 
     <section class="view-panel" id="view-player-management">
       <div class="section-heading">
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span> COMMUNITY SAFETY</div>
-          <h2>Player management<span class="heading-dot">.</span></h2>
+          <h2>Player Management<span class="heading-dot">.</span></h2>
           <p class="section-description">Rename accounts, apply bans or timeouts, and lift restrictions.</p>
         </div>
       </div>
       <div class="staff-manager-notice"><b>Moderator and administrator access.</b><p>Bans block sign-in and account actions. Timeouts temporarily prevent new run submissions while players can still browse the list. Every restriction requires a reason.</p></div>
       <label class="search-box staff-manager-search"><span aria-hidden="true">⌕</span><input id="player-management-search" type="search" placeholder="Search username, display name or role…" autocomplete="off"></label>
-      <div id="player-management-list" class="player-management-list"><div class="staff-empty">Loading player accounts…</div></div>
+      <div id="player-management-list" class="player-management-list"><div class="staff-empty">Loading accounts…</div></div>
     </section>
     
     <section class="view-panel" id="view-account">
       <div class="section-heading">
         <div>
-          <div class="eyebrow"><span class="eyebrow-line"></span> YOUR TUNGLIST ACCOUNT</div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> YOUR ACCOUNT</div>
           <h2>Account settings<span class="heading-dot">.</span></h2>
           <p class="section-description">Manage your public player profile and account details.</p>
         </div>
@@ -247,7 +247,7 @@
           <label class="field-label">EMAIL ADDRESS</label>
           <div class="account-readonly" id="account-email">Not signed in</div>
           <button class="primary-button form-submit" type="submit">Save profile <span>↗</span></button>
-          <p class="form-disclaimer">Your role is managed by Tunglist administrators and cannot be changed here.</p>
+          <p class="form-disclaimer">Your role is managed by administrators and cannot be changed here.</p>
         </form>
         <div class="content-card account-security">
           <div><h3>Account security</h3><p>You're signed in through Supabase Authentication.</p></div>
@@ -261,21 +261,21 @@
 
   <footer class="site-footer">
     <a class="footer-brand" href="#" data-view="leaderboard">THE<span>TUNG</span>LIST</a>
-    <p>Made for the Geometry Dash community. <span>Not affiliated with RobTop Games.</span></p>
+    <p>Made for the Tung levels community. <span>Not affiliated with RobTop Games AB.</span></p>
     <span class="footer-version">BUILD 0.1.0</span>
   </footer>
 
   <dialog class="modal" id="add-level-dialog">
     <form class="modal-card" id="add-level-form">
       <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> LIST MANAGEMENT</div><h2>Add a level<span class="heading-dot">.</span></h2></div><button type="button" class="modal-close" id="close-dialog" aria-label="Close dialog">×</button></div>
-      <p class="modal-description">Choose where the level belongs. Every level at that position and below will automatically move down one spot.</p>
+      <p class="modal-description">Choose where the level belongs.</p>
       <label class="field-label" for="level-gd-id">GEOMETRY DASH LEVEL ID</label><input class="text-input" id="level-gd-id" name="gdId" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="e.g. 321554115" autocomplete="off" required>
       <label class="field-label" for="level-name">LEVEL NAME</label><input class="text-input" id="level-name" name="levelName" maxlength="80" placeholder="e.g. Acheron" required>
       <div class="two-fields"><div><label class="field-label" for="level-creator">CREATOR</label><input class="text-input" id="level-creator" name="creator" maxlength="50" placeholder="Creator name" required></div><div><label class="field-label" for="level-verifier">VERIFIER</label><input class="text-input" id="level-verifier" name="verifier" maxlength="50" placeholder="Verifier name" required></div></div>
       <label class="field-label" for="level-position">INSERT AT POSITION</label><input class="text-input" id="level-position" name="position" type="number" min="1" value="1" required>
       <p class="field-hint">Enter a number from 1 to <span id="max-position">1</span>. Use the last position to add the level at the bottom.</p>
       <div class="modal-actions"><button type="button" class="secondary-button" id="cancel-add-level">Cancel</button><button type="submit" class="primary-button">Insert level <span>↗</span></button></div>
-      <p class="form-disclaimer">Only list moderators and administrators can add levels. Changes are saved for everyone.</p>
+      <p class="form-disclaimer">Be cautious! This is very important.</p>
     </form>
   </dialog>
 
@@ -290,7 +290,7 @@
         <button type="button" class="auth-tab" data-auth-mode="signup">Create account</button>
       </div>
       <div class="auth-setup-notice" id="auth-setup-notice" hidden>
-        <b>Supabase isn't connected yet.</b>
+        <b>Database isn't connected yet.</b>
         <p>Copy <code>supabase-config.example.js</code> to <code>supabase-config.js</code>, then add your Supabase project URL and publishable key. See the README for setup steps.</p>
       </div>
       <form id="auth-form">
@@ -305,7 +305,7 @@
         <p class="auth-message" id="auth-message" role="status" aria-live="polite"></p>
         <button class="primary-button form-submit" id="auth-submit" type="submit">Sign in <span>↗</span></button>
       </form>
-      <p class="form-disclaimer">Never share your password with Tunglist staff. Authentication is handled by Supabase.</p>
+      <p class="form-disclaimer">Never share your password with anyone. Authentication is handled by the Database.</p>
     </div>
   </dialog>
 
