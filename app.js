@@ -493,7 +493,8 @@ function renderModeration() {
       '<div class="review-meta">Level: <b>' + escapeHtml(submission.level_name) + '</b><br>Submitted: ' +
       escapeHtml(new Date(submission.created_at).toLocaleString()) + '</div>' +
       (submission.notes ? '<p class="review-notes">' + escapeHtml(submission.notes) + '</p>' : '') +
-      videoLink + '</div><div class="review-actions">' + action + '</div></article>';
+      videoLink + '</div><div class="review-actions">' + action +
+      '<button class="reject-button" data-delete-submission="' + escapeHtml(submission.id) + '">Delete submission</button></div></article>';
   }
 
   const pendingMarkup = pending.length
@@ -1023,8 +1024,9 @@ function renderMySubmissions() {
       : "";
     return '<article class="my-run-row"><div><b>' + escapeHtml(item.level_name) + '</b><span class="run-date">' +
       escapeHtml(new Date(item.created_at).toLocaleString()) + '</span>' + proof + note +
-      '</div><span class="run-status status-' + escapeHtml(item.status) + '">' +
-      escapeHtml(labels[item.status] || item.status) + '</span></article>';
+      '</div><div class="my-run-actions"><span class="run-status status-' + escapeHtml(item.status) + '">' +
+      escapeHtml(labels[item.status] || item.status) + '</span><button class="reject-button" data-delete-submission="' +
+      escapeHtml(item.id) + '">Delete</button></div></article>';
   }).join("");
 }
 
@@ -1332,7 +1334,36 @@ elements.submissionForm.addEventListener("submit", async function (event) {
   }
 });
 
+async function deleteRunSubmission(button) {
+  const submissionId = button.dataset.deleteSubmission;
+  if (!submissionId || !currentUser || (!canModerate() && !submissions.some(function (item) { return item.id === submissionId && item.user_id === currentUser.id; }))) return;
+  if (!window.confirm("Permanently delete this run submission? This cannot be undone.")) return;
+  button.disabled = true;
+  try {
+    const result = await supabaseClient.rpc("delete_run_submission", { p_submission_id: submissionId });
+    if (result.error) throw result.error;
+    await loadRunSubmissions();
+    await loadPlayerStats();
+    if (selectedPlayerId) await loadSelectedProfileRuns(selectedPlayerId);
+    showToast("Submission deleted.");
+  } catch (error) {
+    console.error("Could not delete submission:", error);
+    showToast(error.message || "Could not delete this submission.");
+    button.disabled = false;
+  }
+}
+
+elements.mySubmissions.addEventListener("click", function (event) {
+  const button = event.target.closest("[data-delete-submission]");
+  if (button) deleteRunSubmission(button);
+});
+
 elements.moderationList.addEventListener("click", async function (event) {
+  const deleteButton = event.target.closest("[data-delete-submission]");
+  if (deleteButton) {
+    if (canModerate()) deleteRunSubmission(deleteButton);
+    return;
+  }
   const button = event.target.closest("[data-review-action]");
   if (!button || !canModerate()) return;
   const status = button.dataset.reviewAction;
