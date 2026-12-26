@@ -116,6 +116,8 @@ button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visi
 .my-submissions-list{display:flex;flex-direction:column;gap:9px}
 .my-run-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:15px 17px;border:1px solid var(--line);background:var(--panel)}
 .my-run-row>div{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.my-run-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.my-run-actions .reject-button{min-width:0;padding:7px 9px;font-size:8px}
 .my-run-row b{font-size:12px}
 .run-date{color:var(--muted-2);font:8px var(--mono)}
 .run-status{flex:0 0 auto;padding:6px 8px;font:8px var(--mono);letter-spacing:.04em}
