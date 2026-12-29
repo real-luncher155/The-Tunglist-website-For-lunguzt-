@@ -29,6 +29,22 @@ with check (
   )
 );
 
+drop policy if exists "Moderators can view level showcase files" on storage.objects;
+create policy "Moderators can view level showcase files"
+on storage.objects
+for select
+to authenticated
+using (
+  bucket_id = 'level-showcases'
+  and not private.current_user_is_banned()
+  and exists (
+    select 1
+    from public.profiles as actor
+    where actor.id = (select auth.uid())
+      and actor.role in ('admin', 'moderator')
+  )
+);
+
 drop policy if exists "Moderators can delete level showcases" on storage.objects;
 create policy "Moderators can delete level showcases"
 on storage.objects
