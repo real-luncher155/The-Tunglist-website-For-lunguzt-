@@ -222,9 +222,13 @@ function safeShowcaseEmbedUrl(value) {
     if (match) return "https://player.vimeo.com/video/" + match[1];
   }
 
+  if (host === "medal.tv") {
+    const match = parsed.pathname.match(/\/clips?\/([a-zA-Z0-9_-]+)/i);
+    if (match) return "https://medal.tv/clip/" + match[1];
+  }
+
   return null;
 }
-
 function renderLevelDetails() {
   if (!elements.levelDetailContent) return;
 
