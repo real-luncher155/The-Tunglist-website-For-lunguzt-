@@ -592,6 +592,17 @@ async function uploadLevelShowcase(levelId, file, button) {
         uploadDataDuringCreation: true,
         removeFingerprintOnSuccess: true,
         chunkSize: 6 * 1024 * 1024,
+        fingerprint: function (uploadFile, options) {
+          return Promise.resolve([
+            "tunglist-showcase",
+            levelId,
+            uploadFile.name,
+            uploadFile.type,
+            uploadFile.size,
+            uploadFile.lastModified,
+            options.endpoint
+          ].join("-"));
+        },
         metadata: {
           bucketName: "level-showcases",
           objectName: objectPath,
@@ -608,7 +619,20 @@ async function uploadLevelShowcase(levelId, file, button) {
       });
 
       upload.findPreviousUploads().then(function (previousUploads) {
-        if (previousUploads.length) upload.resumeFromPreviousUpload(previousUploads[0]);
+        const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+        const resumablePathPattern = new RegExp("^" + uuid + "/" + uuid + "\\." + extension + "$", "i");
+        const matchingPreviousUpload = previousUploads.find(function (previousUpload) {
+          const metadata = previousUpload.metadata || {};
+          return metadata.bucketName === "level-showcases" &&
+            typeof metadata.objectName === "string" &&
+            metadata.objectName.startsWith(levelId + "/") &&
+            resumablePathPattern.test(metadata.objectName);
+        });
+
+        if (matchingPreviousUpload) {
+          objectPath = matchingPreviousUpload.metadata.objectName;
+          upload.resumeFromPreviousUpload(matchingPreviousUpload);
+        }
         upload.start();
       }).catch(reject);
     });
