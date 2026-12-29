@@ -764,3 +764,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .level-detail-showcase-actions { width: 100%; }
   .level-detail-showcase-actions .level-detail-edit-button { flex: 1 1 auto; }
 }
+
+.level-showcase-upload-hint {
+  flex: 1 1 100%;
+  color: var(--muted-2);
+  font: 8px var(--mono);
+  letter-spacing: .02em;
+}
