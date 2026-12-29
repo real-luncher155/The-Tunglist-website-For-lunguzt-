@@ -317,7 +317,8 @@ function renderLevelDetails() {
       '<button class="level-detail-edit-button" type="button" data-edit-level-showcase="' + escapeHtml(level.id) + '">' +
       (showcaseUrl ? 'Change link' : 'Add link') + '</button>' +
       '<button class="level-detail-edit-button" type="button" data-upload-level-showcase="' + escapeHtml(level.id) + '">' +
-      (uploadedVideoUrl ? 'Replace video' : 'Upload video') + '</button></div>'
+      (uploadedVideoUrl ? 'Replace video' : 'Upload video') + '</button>' +
+      '<small class="level-showcase-upload-hint">MP4 / WebM · up to 50 MB</small></div>'
     : '';
 
   let victorsMarkup = "";
@@ -505,7 +506,11 @@ function chooseLevelShowcaseFile(levelId, button) {
   const picker = document.createElement("input");
   picker.type = "file";
   picker.accept = ".mp4,.webm,video/mp4,video/webm";
-  picker.hidden = true;
+  picker.style.position = "fixed";
+  picker.style.left = "-9999px";
+  picker.style.width = "1px";
+  picker.style.height = "1px";
+  picker.style.opacity = "0";
   picker.addEventListener("change", function () {
     const file = picker.files && picker.files[0];
     picker.remove();
@@ -533,7 +538,7 @@ async function uploadLevelShowcase(levelId, file, button) {
   }
 
   const mimeType = extension === "webm" ? "video/webm" : "video/mp4";
-  if (file.type && file.type !== mimeType) {
+  if (file.type && file.type !== mimeType && file.type !== "application/octet-stream") {
     showToast("The selected file type does not match its extension.");
     return;
   }
