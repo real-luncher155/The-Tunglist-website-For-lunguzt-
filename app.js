@@ -229,6 +229,48 @@ function safeShowcaseEmbedUrl(value) {
 
   return null;
 }
+function getStoredShowcaseObjectPath(value) {
+  const safeUrl = safeHttpsUrl(value);
+  if (!safeUrl) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(safeUrl);
+  } catch (error) {
+    return null;
+  }
+
+  if (parsed.origin !== "https://kfxwjnnjgwvxjrcvhecq.supabase.co") return null;
+
+  const prefix = "/storage/v1/object/public/level-showcases/";
+  if (!parsed.pathname.startsWith(prefix)) return null;
+
+  let objectPath;
+  try {
+    objectPath = decodeURIComponent(parsed.pathname.slice(prefix.length));
+  } catch (error) {
+    return null;
+  }
+
+  const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+  const pathPattern = new RegExp("^" + uuid + "/" + uuid + "\\\\.(?:mp4|webm)$", "i");
+  return pathPattern.test(objectPath) ? objectPath : null;
+}
+
+function safeShowcaseVideoFileUrl(value) {
+  return getStoredShowcaseObjectPath(value) ? safeHttpsUrl(value) : null;
+}
+
+async function removeStoredShowcaseFile(value) {
+  const objectPath = getStoredShowcaseObjectPath(value);
+  if (!objectPath || !supabaseClient) return;
+
+  const result = await supabaseClient.storage.from("level-showcases").remove([objectPath]);
+  if (result.error) {
+    console.warn("Could not remove the previous showcase file:", result.error);
+  }
+}
+
 function renderLevelDetails() {
   if (!elements.levelDetailContent) return;
 
@@ -248,10 +290,18 @@ function renderLevelDetails() {
 
   const rank = levels.findIndex(function (item) { return item.id === level.id; }) + 1;
   const showcaseUrl = safeHttpsUrl(level.showcase_url || "");
+  const uploadedVideoUrl = showcaseUrl ? safeShowcaseVideoFileUrl(showcaseUrl) : null;
   const embedUrl = showcaseUrl ? safeShowcaseEmbedUrl(showcaseUrl) : null;
   let showcaseMarkup = '<div class="level-no-showcase"><span>▶</span><div><b>No showcase added yet</b><small>The list team can add a verification video or showcase link.</small></div></div>';
 
-  if (showcaseUrl && embedUrl) {
+  if (uploadedVideoUrl) {
+    const objectPath = getStoredShowcaseObjectPath(uploadedVideoUrl);
+    const videoType = objectPath.toLowerCase().endsWith(".webm") ? "video/webm" : "video/mp4";
+    showcaseMarkup = '<div class="level-showcase-frame"><video controls playsinline preload="metadata">' +
+      '<source src="' + escapeHtml(uploadedVideoUrl) + '" type="' + videoType + '">' +
+      'Your browser does not support this video format.</video></div>' +
+      '<a class="level-showcase-link" href="' + escapeHtml(uploadedVideoUrl) + '" target="_blank" rel="noopener noreferrer">Open uploaded video in new tab ↗</a>';
+  } else if (showcaseUrl && embedUrl) {
     showcaseMarkup = '<div class="level-showcase-frame"><iframe src="' + escapeHtml(embedUrl) +
       '" title="' + escapeHtml(level.name) + ' verification video or showcase" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' +
       '<a class="level-showcase-link" href="' + escapeHtml(showcaseUrl) + '" target="_blank" rel="noopener noreferrer">Open showcase in new tab ↗</a>';
@@ -261,8 +311,11 @@ function renderLevelDetails() {
   }
 
   const showcaseAction = canModerate()
-    ? '<button class="level-detail-edit-button" type="button" data-edit-level-showcase="' + escapeHtml(level.id) + '">' +
-      (showcaseUrl ? 'Change showcase' : 'Add showcase') + '</button>'
+    ? '<div class="level-detail-showcase-actions">' +
+      '<button class="level-detail-edit-button" type="button" data-edit-level-showcase="' + escapeHtml(level.id) + '">' +
+      (showcaseUrl ? 'Change link' : 'Add link') + '</button>' +
+      '<button class="level-detail-edit-button" type="button" data-upload-level-showcase="' + escapeHtml(level.id) + '">' +
+      (uploadedVideoUrl ? 'Replace video' : 'Upload video') + '</button></div>'
     : '';
 
   let victorsMarkup = "";
@@ -417,6 +470,8 @@ async function editLevelShowcase(levelId, button) {
     return;
   }
 
+  const previousShowcaseUrl = level.showcase_url;
+
   if (button) button.disabled = true;
   try {
     const result = await supabaseClient.rpc("set_list_level_showcase", {
@@ -426,12 +481,159 @@ async function editLevelShowcase(levelId, button) {
     if (result.error) throw result.error;
 
     level.showcase_url = showcaseUrl;
+    if (previousShowcaseUrl && previousShowcaseUrl !== showcaseUrl) {
+      await removeStoredShowcaseFile(previousShowcaseUrl);
+    }
     renderLevelDetails();
     showToast(showcaseUrl ? "Level showcase updated." : "Level showcase removed.");
   } catch (error) {
     console.error("Could not update level showcase:", error);
     showToast(error.message || "Could not update this level's showcase.");
     if (button) button.disabled = false;
+  }
+}
+
+
+function chooseLevelShowcaseFile(levelId, button) {
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    showToast("Only moderators and administrators can upload level showcases.");
+    return;
+  }
+
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = ".mp4,.webm,video/mp4,video/webm";
+  picker.hidden = true;
+  picker.addEventListener("change", function () {
+    const file = picker.files && picker.files[0];
+    picker.remove();
+    if (file) uploadLevelShowcase(levelId, file, button);
+  });
+  picker.addEventListener("cancel", function () { picker.remove(); });
+  document.body.appendChild(picker);
+  picker.click();
+}
+
+async function uploadLevelShowcase(levelId, file, button) {
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    showToast("Only moderators and administrators can upload level showcases.");
+    return;
+  }
+
+  const level = levels.find(function (item) { return item.id === levelId; });
+  if (!level) return;
+
+  const lowerName = String(file.name || "").toLowerCase();
+  const extension = lowerName.endsWith(".mp4") ? "mp4" : (lowerName.endsWith(".webm") ? "webm" : "");
+  if (!extension) {
+    showToast("Please choose an MP4 or WebM video file.");
+    return;
+  }
+
+  const mimeType = extension === "webm" ? "video/webm" : "video/mp4";
+  if (file.type && file.type !== mimeType) {
+    showToast("The selected file type does not match its extension.");
+    return;
+  }
+
+  const maxBytes = 50 * 1024 * 1024;
+  if (!file.size || file.size > maxBytes) {
+    showToast("Showcase videos must be 50 MB or smaller.");
+    return;
+  }
+
+  if (!window.tus || !window.tus.Upload) {
+    showToast("The resumable upload library did not load. Refresh the page and try again.");
+    return;
+  }
+
+  const config = window.TUNGLIST_SUPABASE_CONFIG || {};
+  if (!config.anonKey) {
+    showToast("The upload configuration is incomplete. Please contact the site administrator.");
+    return;
+  }
+
+  const originalLabel = button ? button.textContent : "Upload video";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Uploading 0%";
+  }
+
+  let objectPath = null;
+  let uploaded = false;
+
+  try {
+    const sessionResult = await supabaseClient.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    const session = sessionResult.data && sessionResult.data.session;
+    if (!session) throw new Error("Your session expired. Please sign in again.");
+
+    objectPath = levelId + "/" + window.crypto.randomUUID() + "." + extension;
+    const previousShowcaseUrl = level.showcase_url;
+
+    showToast("Uploading showcase video…");
+
+    await new Promise(function (resolve, reject) {
+      const upload = new window.tus.Upload(file, {
+        endpoint: "https://kfxwjnnjgwvxjrcvhecq.storage.supabase.co/storage/v1/upload/resumable",
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: {
+          authorization: "Bearer " + session.access_token,
+          apikey: config.anonKey
+        },
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        chunkSize: 6 * 1024 * 1024,
+        metadata: {
+          bucketName: "level-showcases",
+          objectName: objectPath,
+          contentType: mimeType,
+          cacheControl: "3600",
+          metadata: JSON.stringify({ levelId: levelId })
+        },
+        onError: reject,
+        onProgress: function (bytesUploaded, bytesTotal) {
+          const percentage = bytesTotal ? Math.floor((bytesUploaded / bytesTotal) * 100) : 0;
+          if (button) button.textContent = "Uploading " + percentage + "%";
+        },
+        onSuccess: resolve
+      });
+
+      upload.findPreviousUploads().then(function (previousUploads) {
+        if (previousUploads.length) upload.resumeFromPreviousUpload(previousUploads[0]);
+        upload.start();
+      }).catch(reject);
+    });
+    uploaded = true;
+
+    const publicFile = supabaseClient.storage.from("level-showcases").getPublicUrl(objectPath);
+    const publicUrl = publicFile.data && publicFile.data.publicUrl;
+    if (!publicUrl) throw new Error("The video uploaded, but its public URL could not be created.");
+
+    const saveResult = await supabaseClient.rpc("set_list_level_showcase", {
+      p_level_id: levelId,
+      p_showcase_url: publicUrl
+    });
+    if (saveResult.error) throw saveResult.error;
+
+    level.showcase_url = publicUrl;
+    if (previousShowcaseUrl && previousShowcaseUrl !== publicUrl) {
+      await removeStoredShowcaseFile(previousShowcaseUrl);
+    }
+
+    renderLevelDetails();
+    showToast("Showcase video uploaded and saved.");
+  } catch (error) {
+    console.error("Could not upload level showcase:", error);
+    if (uploaded && objectPath) {
+      const cleanup = await supabaseClient.storage.from("level-showcases").remove([objectPath]);
+      if (cleanup.error) console.warn("Could not clean up an incomplete showcase upload:", cleanup.error);
+    }
+    showToast(error.message || "Could not upload this showcase video.");
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
   }
 }
 
@@ -1261,6 +1463,11 @@ if (elements.levelDetailContent) {
     const editButton = event.target.closest("[data-edit-level-showcase]");
     if (editButton) {
       editLevelShowcase(editButton.dataset.editLevelShowcase, editButton);
+      return;
+    }
+    const uploadButton = event.target.closest("[data-upload-level-showcase]");
+    if (uploadButton) {
+      chooseLevelShowcaseFile(uploadButton.dataset.uploadLevelShowcase, uploadButton);
       return;
     }
     const copyButton = event.target.closest("[data-copy-level-id]");
