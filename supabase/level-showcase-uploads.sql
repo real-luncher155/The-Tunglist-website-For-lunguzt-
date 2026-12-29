@@ -6,7 +6,7 @@ values (
   'level-showcases',
   true,
   52428800,
-  array['video/mp4', 'video/webm']::text[]
+  array['video/mp4', 'video/webm', 'video/x-matroska', 'video/matroska']::text[]
 )
 on conflict (id) do update
 set public = excluded.public,
