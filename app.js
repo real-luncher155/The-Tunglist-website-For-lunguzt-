@@ -253,7 +253,7 @@ function getStoredShowcaseObjectPath(value) {
   }
 
   const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
-  const pathPattern = new RegExp("^" + uuid + "/" + uuid + "\\\\.(?:mp4|webm)$", "i");
+  const pathPattern = new RegExp("^" + uuid + "/" + uuid + "\\.(?:mp4|webm)$", "i");
   return pathPattern.test(objectPath) ? objectPath : null;
 }
 
@@ -265,9 +265,11 @@ async function removeStoredShowcaseFile(value) {
   const objectPath = getStoredShowcaseObjectPath(value);
   if (!objectPath || !supabaseClient) return;
 
-  const result = await supabaseClient.storage.from("level-showcases").remove([objectPath]);
-  if (result.error) {
-    console.warn("Could not remove the previous showcase file:", result.error);
+  try {
+    const result = await supabaseClient.storage.from("level-showcases").remove([objectPath]);
+    if (result.error) console.warn("Could not remove the previous showcase file:", result.error);
+  } catch (error) {
+    console.warn("Could not remove the previous showcase file:", error);
   }
 }
 
@@ -561,6 +563,7 @@ async function uploadLevelShowcase(levelId, file, button) {
 
   let objectPath = null;
   let uploaded = false;
+  let saved = false;
 
   try {
     const sessionResult = await supabaseClient.auth.getSession();
@@ -615,6 +618,7 @@ async function uploadLevelShowcase(levelId, file, button) {
       p_showcase_url: publicUrl
     });
     if (saveResult.error) throw saveResult.error;
+    saved = true;
 
     level.showcase_url = publicUrl;
     if (previousShowcaseUrl && previousShowcaseUrl !== publicUrl) {
@@ -625,7 +629,7 @@ async function uploadLevelShowcase(levelId, file, button) {
     showToast("Showcase video uploaded and saved.");
   } catch (error) {
     console.error("Could not upload level showcase:", error);
-    if (uploaded && objectPath) {
+    if (uploaded && !saved && objectPath) {
       const cleanup = await supabaseClient.storage.from("level-showcases").remove([objectPath]);
       if (cleanup.error) console.warn("Could not clean up an incomplete showcase upload:", cleanup.error);
     }
