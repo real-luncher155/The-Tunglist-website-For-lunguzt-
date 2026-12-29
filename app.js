@@ -253,7 +253,7 @@ function getStoredShowcaseObjectPath(value) {
   }
 
   const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
-  const pathPattern = new RegExp("^" + uuid + "/" + uuid + "\\.(?:mp4|webm)$", "i");
+  const pathPattern = new RegExp("^" + uuid + "/" + uuid + "\\.(?:mp4|webm|mkv)$", "i");
   return pathPattern.test(objectPath) ? objectPath : null;
 }
 
@@ -298,7 +298,8 @@ function renderLevelDetails() {
 
   if (uploadedVideoUrl) {
     const objectPath = getStoredShowcaseObjectPath(uploadedVideoUrl);
-    const videoType = objectPath.toLowerCase().endsWith(".webm") ? "video/webm" : "video/mp4";
+    const videoExtension = objectPath.toLowerCase().split(".").pop();
+    const videoType = videoExtension === "webm" ? "video/webm" : (videoExtension === "mkv" ? "video/x-matroska" : "video/mp4");
     showcaseMarkup = '<div class="level-showcase-frame"><video controls playsinline preload="metadata">' +
       '<source src="' + escapeHtml(uploadedVideoUrl) + '" type="' + videoType + '">' +
       'Your browser does not support this video format.</video></div>' +
@@ -318,7 +319,7 @@ function renderLevelDetails() {
       (showcaseUrl ? 'Change link' : 'Add link') + '</button>' +
       '<button class="level-detail-edit-button" type="button" data-upload-level-showcase="' + escapeHtml(level.id) + '">' +
       (uploadedVideoUrl ? 'Replace video' : 'Upload video') + '</button>' +
-      '<small class="level-showcase-upload-hint">MP4 / WebM · up to 50 MB</small></div>'
+      '<small class="level-showcase-upload-hint">MP4 / WebM / MKV · up to 50 MB</small></div>'
     : '';
 
   let victorsMarkup = "";
@@ -505,7 +506,7 @@ function chooseLevelShowcaseFile(levelId, button) {
 
   const picker = document.createElement("input");
   picker.type = "file";
-  picker.accept = ".mp4,.webm,video/mp4,video/webm";
+  picker.accept = ".mp4,.webm,.mkv,video/mp4,video/webm,video/x-matroska,video/matroska";
   picker.style.position = "fixed";
   picker.style.left = "-9999px";
   picker.style.width = "1px";
@@ -531,14 +532,14 @@ async function uploadLevelShowcase(levelId, file, button) {
   if (!level) return;
 
   const lowerName = String(file.name || "").toLowerCase();
-  const extension = lowerName.endsWith(".mp4") ? "mp4" : (lowerName.endsWith(".webm") ? "webm" : "");
+  const extension = lowerName.endsWith(".mp4") ? "mp4" : (lowerName.endsWith(".webm") ? "webm" : (lowerName.endsWith(".mkv") ? "mkv" : ""));
   if (!extension) {
-    showToast("Please choose an MP4 or WebM video file.");
+    showToast("Please choose an MP4, WebM or MKV video file.");
     return;
   }
 
-  const mimeType = extension === "webm" ? "video/webm" : "video/mp4";
-  if (file.type && file.type !== mimeType && file.type !== "application/octet-stream") {
+  const mimeType = extension === "webm" ? "video/webm" : (extension === "mkv" ? "video/x-matroska" : "video/mp4");
+  if (file.type && file.type !== mimeType && !(extension === "mkv" && file.type === "video/matroska") && file.type !== "application/octet-stream") {
     showToast("The selected file type does not match its extension.");
     return;
   }
