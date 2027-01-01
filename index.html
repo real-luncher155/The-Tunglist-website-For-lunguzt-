@@ -9,11 +9,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261229-showcase-upload-4">
+  <link rel="stylesheet" href="styles.css?v=20270101-level-suggestions-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js?v=20261229-showcase-upload-4" defer></script>
+  <script src="app.js?v=20270101-level-suggestions-1" defer></script>
 </head>
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -25,9 +25,11 @@
     <nav class="main-nav" aria-label="Main navigation">
       <button class="nav-link is-active" data-view="leaderboard">Leaderboard</button>
       <button class="nav-link" data-view="submit">Submit a run</button>
+      <button class="nav-link" data-view="submit-level">Suggest a level</button>
       <button class="nav-link" data-view="staff">Staff</button>
       <button class="nav-link" data-view="stats">Player stats</button>
-      <button class="nav-link" data-view="moderation" data-staff-only hidden>Moderation <span class="nav-count" id="nav-pending-count">0</span></button>
+      <button class="nav-link" data-view="moderation" data-staff-only hidden>Run reviews <span class="nav-count" id="nav-pending-count">0</span></button>
+      <button class="nav-link" data-view="level-moderation" data-staff-only hidden>Level reviews <span class="nav-count" id="level-submission-pending-count">0</span></button>
       <button class="nav-link" data-view="staff-management" data-admin-only hidden>Staff management</button>
       <button class="nav-link" data-view="player-management" data-staff-only hidden>Player management</button>
     </nav>
@@ -129,6 +131,47 @@
         </aside>
       </div>
       <div class="my-submissions-section"><div class="subsection-heading"><h3>Your submissions</h3><p>Track the review status of your runs submitted.</p></div><div id="my-submissions" class="my-submissions-list"><div class="empty-state">Sign in to view your submissions.</div></div></div>
+    </section>
+
+    <section class="view-panel" id="view-submit-level">
+      <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> GROW THE LIST</div>
+      <h2>Suggest a level<span class="heading-dot">.</span></h2><p class="section-description">Know a level that belongs on the Tunglist? Send its details to the team.</p></div></div>
+      <div class="form-layout">
+        <form class="content-card submission-form" id="level-submission-form">
+          <div class="form-card-heading"><span class="step-number">01</span><div><h3>Level details</h3><p>Give the moderators everything they need to review it.</p></div></div>
+          <label class="field-label">SUBMITTING AS</label><div class="account-readonly" id="level-submission-account-name">Sign in to suggest a level</div>
+          <label class="field-label" for="suggest-level-gd-id">GEOMETRY DASH LEVEL ID</label>
+          <input class="text-input" id="suggest-level-gd-id" name="gdId" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="e.g. 12345678" required>
+          <label class="field-label" for="suggest-level-name">LEVEL NAME</label>
+          <input class="text-input" id="suggest-level-name" name="levelName" type="text" maxlength="80" placeholder="The level's in-game name" required>
+          <label class="field-label" for="suggest-level-creator">CREATOR</label>
+          <input class="text-input" id="suggest-level-creator" name="creator" type="text" maxlength="50" placeholder="Level creator" required>
+          <label class="field-label" for="suggest-level-verifier">VERIFIER</label>
+          <input class="text-input" id="suggest-level-verifier" name="verifier" type="text" maxlength="50" placeholder="Player who verified the level" required>
+          <label class="field-label" for="suggest-level-video">VERIFICATION VIDEO</label>
+          <input class="text-input" id="suggest-level-video" name="verificationVideoUrl" type="url" maxlength="500" placeholder="https://youtu.be/..." required>
+          <p class="field-hint">Paste a publicly accessible HTTPS video link showing the level's verification.</p>
+          <button class="primary-button form-submit" type="submit">Send level for review <span>↗</span></button>
+          <p class="form-disclaimer">Submitting a level does not place it automatically. Moderators and administrators review it and choose its final position on the leaderboard.</p>
+        </form>
+        <aside class="content-card process-card">
+          <div class="eyebrow"><span class="eyebrow-line"></span> WHAT HAPPENS NEXT?</div><h3>Suggest.<br>Review.<br>Place.</h3>
+          <div class="process-step"><span>01</span><div><b>Submit the details</b><p>Provide the Geometry Dash ID, exact name, creator, verifier and verification footage.</p></div></div>
+          <div class="process-step"><span>02</span><div><b>Staff review</b><p>A moderator or administrator checks the level information and verification video.</p></div></div>
+          <div class="process-step"><span>03</span><div><b>Staff chooses placement</b><p>If accepted, the list team picks the level's rank. The points are then calculated from that position.</p></div></div>
+          <div class="process-note"><span>ⓘ</span><p>Please use the official Geometry Dash level ID and a video that clearly shows the verification.</p></div>
+        </aside>
+      </div>
+      <div class="my-submissions-section"><div class="subsection-heading"><h3>Your level suggestions</h3><p>Check whether the list team has reviewed your suggestions.</p></div>
+        <div id="my-level-submissions" class="my-submissions-list"><div class="empty-state">Sign in to view your level suggestions.</div></div>
+      </div>
+    </section>
+
+    <section class="view-panel" id="view-level-moderation">
+      <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> STAFF WORKSPACE</div>
+        <h2>Level reviews<span class="heading-dot">.</span></h2><p class="section-description">Review suggested levels and choose their leaderboard placement before accepting them.</p></div></div>
+      <div class="staff-manager-notice"><b>Moderator and administrator access.</b><p>Players can suggest levels, but only staff can accept or reject them. Accepting a suggestion inserts it into the leaderboard at the position you choose.</p></div>
+      <div class="moderation-list" id="level-moderation-list"><div class="empty-state">Loading level suggestions…</div></div>
     </section>
 
     <section class="view-panel" id="view-moderation">
