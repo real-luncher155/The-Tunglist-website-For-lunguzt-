@@ -137,19 +137,19 @@
       <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> GROW THE LIST</div>
       <h2>Suggest a level<span class="heading-dot">.</span></h2><p class="section-description">Know a level that belongs on the Tunglist? Send its details to the team.</p></div></div>
       <div class="form-layout">
-        <form class="content-card submission-form" id="level-submission-form">
+        <form class="content-card submission-form" id="level-submission-form" autocomplete="off">
           <div class="form-card-heading"><span class="step-number">01</span><div><h3>Level details</h3><p>Give the moderators everything they need to review it.</p></div></div>
           <label class="field-label">SUBMITTING AS</label><div class="account-readonly" id="level-submission-account-name">Sign in to suggest a level</div>
           <label class="field-label" for="suggest-level-gd-id">GEOMETRY DASH LEVEL ID</label>
-          <input class="text-input" id="suggest-level-gd-id" name="gdId" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="e.g. 12345678" required>
+          <input class="text-input" id="suggest-level-gd-id" name="tunglist_level_id" type="text" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="e.g. 12345678" autocomplete="off" readonly data-autofill-guard required>
           <label class="field-label" for="suggest-level-name">LEVEL NAME</label>
-          <input class="text-input" id="suggest-level-name" name="levelName" type="text" maxlength="80" placeholder="The level's in-game name" required>
+          <input class="text-input" id="suggest-level-name" name="tunglist_level_name" type="text" maxlength="80" placeholder="The level's in-game name" autocomplete="off" readonly data-autofill-guard required>
           <label class="field-label" for="suggest-level-creator">CREATOR</label>
-          <input class="text-input" id="suggest-level-creator" name="creator" type="text" maxlength="50" placeholder="Level creator" required>
+          <input class="text-input" id="suggest-level-creator" name="creator" type="text" maxlength="50" placeholder="Level creator" autocomplete="off" required>
           <label class="field-label" for="suggest-level-verifier">VERIFIER</label>
-          <input class="text-input" id="suggest-level-verifier" name="verifier" type="text" maxlength="50" placeholder="Player who verified the level" required>
+          <input class="text-input" id="suggest-level-verifier" name="verifier" type="text" maxlength="50" placeholder="Player who verified the level" autocomplete="off" required>
           <label class="field-label" for="suggest-level-video">VERIFICATION VIDEO</label>
-          <input class="text-input" id="suggest-level-video" name="verificationVideoUrl" type="url" maxlength="500" placeholder="https://youtu.be/..." required>
+          <input class="text-input" id="suggest-level-video" name="verificationVideoUrl" type="url" maxlength="500" placeholder="https://youtu.be/..." autocomplete="off" required>
           <p class="field-hint">Paste a publicly accessible HTTPS video link showing the level's verification.</p>
           <button class="primary-button form-submit" type="submit">Send level for review <span>↗</span></button>
           <p class="form-disclaimer">Submitting a level does not place it automatically. Moderators and administrators review it and choose its final position on the leaderboard.</p>
