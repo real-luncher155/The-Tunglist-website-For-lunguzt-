@@ -123,7 +123,9 @@ begin
 
   update public.list_levels
   set position = position + 1,
-      points = greatest(0, 1000 - (position * 40))
+      points = case when level_count <= 0 then 1000
+                    else 1000 - round((position * 900.0) / level_count)::integer
+               end
   where position >= p_position;
 
   insert into public.list_levels (name, gd_id, creator, verifier, position, points, created_by)
@@ -133,7 +135,9 @@ begin
     btrim(p_creator),
     btrim(p_verifier),
     p_position,
-    greatest(0, 1000 - ((p_position - 1) * 40)),
+    case when level_count <= 0 then 1000
+         else 1000 - round(((p_position - 1) * 900.0) / level_count)::integer
+    end,
     (select auth.uid())
   )
   returning id into created_level_id;
@@ -150,6 +154,7 @@ set search_path = ''
 as $$
 declare
   deleted_position integer;
+  remaining_level_count integer;
 begin
   if (select auth.uid()) is null or not exists (
     select 1 from public.profiles as actor
@@ -179,9 +184,13 @@ begin
   delete from public.list_levels
   where id = p_level_id;
 
+  select count(*) into remaining_level_count from public.list_levels;
+
   update public.list_levels
   set position = position - 1,
-      points = greatest(0, 1000 - ((position - 2) * 40))
+      points = case when remaining_level_count <= 1 then 1000
+                    else 1000 - round(((position - 2) * 900.0) / (remaining_level_count - 1))::integer
+               end
   where position > deleted_position;
 end;
 $$;
@@ -191,18 +200,23 @@ revoke all on function public.delete_list_level(uuid) from public, anon;
 grant execute on function public.add_list_level(text, text, text, integer, text) to authenticated;
 grant execute on function public.delete_list_level(uuid) to authenticated;
 
--- Optional seed levels for a fresh demo installation.
+-- Optional seed levels for a fresh demo installation. Points span 1,000 to 100.
+with seed(name, creator, verifier, position) as (
+  values
+    ('Oblivion Engine', 'Lunaris', 'Nyx', 1),
+    ('Crimson Veil', 'Kairo', 'Kairo', 2),
+    ('Null Sector', 'Vanta', 'Solace', 3),
+    ('Afterglow', 'Morrow', 'Morrow', 4),
+    ('Dreadnought', 'Aster', 'Nyx', 5),
+    ('Glass Cathedral', 'Lunaris', 'Aster', 6),
+    ('Blackout Protocol', 'Kairo', 'Vanta', 7),
+    ('Starless', 'Solace', 'Solace', 8)
+)
 insert into public.list_levels (name, creator, verifier, position, points)
 select seed.name, seed.creator, seed.verifier, seed.position,
-       greatest(0, 1000 - ((seed.position - 1) * 40))
-from (values
-  ('Oblivion Engine', 'Lunaris', 'Nyx', 1),
-  ('Crimson Veil', 'Kairo', 'Kairo', 2),
-  ('Null Sector', 'Vanta', 'Solace', 3),
-  ('Afterglow', 'Morrow', 'Morrow', 4),
-  ('Dreadnought', 'Aster', 'Nyx', 5),
-  ('Glass Cathedral', 'Lunaris', 'Aster', 6),
-  ('Blackout Protocol', 'Kairo', 'Vanta', 7),
-  ('Starless', 'Solace', 'Solace', 8)
-) as seed(name, creator, verifier, position)
+       case when totals.level_count <= 1 then 1000
+            else 1000 - round(((seed.position - 1) * 900.0) / (totals.level_count - 1))::integer
+       end
+from seed
+cross join (select count(*)::integer as level_count from seed) as totals
 where not exists (select 1 from public.list_levels);
