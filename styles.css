@@ -771,3 +771,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   font: 8px var(--mono);
   letter-spacing: .02em;
 }
+
+
+/* Player level suggestions and staff review placement controls */
+.level-submission-review-card { align-items: center; }
+.level-submission-review-details { min-width: 0; }
+.level-review-actions { display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 8px; min-width: 155px; }
+.level-review-position-wrap { display: flex; flex-direction: column; gap: 5px; }
+.level-review-position-wrap .field-label { margin: 0; }
+.level-review-position { min-height: 38px; }
+.level-review-actions .accept-button,
+.level-review-actions .reject-button { width: 100%; }
+#my-level-submissions { display: flex; flex-direction: column; gap: 9px; }
+@media (max-width: 760px) {
+  .level-submission-review-card { grid-template-columns: minmax(0, 1fr); }
+  .level-review-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; }
+  .level-review-position-wrap { grid-column: 1 / -1; }
+}
