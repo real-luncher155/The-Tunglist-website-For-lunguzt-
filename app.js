@@ -1715,6 +1715,13 @@ elements.submissionForm.addEventListener("submit", async function (event) {
   }
 });
 
+elements.levelSubmissionForm.addEventListener("focusin", function (event) {
+  const input = event.target.closest("[data-autofill-guard]");
+  if (input && elements.levelSubmissionForm.contains(input)) {
+    input.readOnly = false;
+  }
+});
+
 elements.levelSubmissionForm.addEventListener("submit", async function (event) {
   event.preventDefault();
   if (!supabaseClient || !currentUser || !currentProfile) {
@@ -1726,8 +1733,8 @@ elements.levelSubmissionForm.addEventListener("submit", async function (event) {
   if (isCurrentUserTimedOut()) { showToast("Your timeout is active. You cannot submit level suggestions yet."); return; }
 
   const data = new FormData(elements.levelSubmissionForm);
-  const gdId = String(data.get("gdId") || "").trim();
-  const levelName = String(data.get("levelName") || "").trim();
+  const gdId = String(data.get("tunglist_level_id") || "").trim();
+  const levelName = String(data.get("tunglist_level_name") || "").trim();
   const creator = String(data.get("creator") || "").trim();
   const verifier = String(data.get("verifier") || "").trim();
   const videoUrl = safeHttpsUrl(String(data.get("verificationVideoUrl") || "").trim());
