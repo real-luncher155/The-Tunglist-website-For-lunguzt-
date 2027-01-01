@@ -39,19 +39,77 @@ create or replace function private.sync_level_points_from_position()
 returns trigger
 language plpgsql
 set search_path = ''
-as $$
+as $
+declare
+  total_levels integer;
+  calculated_points integer;
 begin
-  new.points := greatest(0, 1000 - ((new.position - 1) * 40));
+  select count(*)::integer into total_levels from public.list_levels;
+  if tg_op = 'INSERT' then
+    total_levels := total_levels + 1;
+  end if;
+
+  if total_levels > 901 then
+    raise exception 'The Tunglist supports at most 901 levels while keeping every point value unique.'
+      using errcode = '22023';
+  end if;
+
+  if total_levels <= 1 then
+    calculated_points := 1000;
+  else
+    calculated_points := 1000 - round(((new.position - 1) * 900.0) / (total_levels - 1))::integer;
+  end if;
+
+  new.points := greatest(0, calculated_points);
   return new;
 end;
-$$;
+$;
 
 revoke all on function private.sync_level_points_from_position() from public, anon, authenticated;
 
 drop trigger if exists sync_level_points_from_position on public.list_levels;
 create trigger sync_level_points_from_position
-before insert or update on public.list_levels
+before insert or update of position on public.list_levels
 for each row execute function private.sync_level_points_from_position();
+
+-- Recalculate every rank after a complete add, move or delete statement.
+create or replace function private.recalculate_list_points_after_rank_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  total_levels integer;
+begin
+  select count(*)::integer into total_levels from public.list_levels;
+
+  if total_levels > 901 then
+    raise exception 'The Tunglist supports at most 901 levels while keeping every point value unique.'
+      using errcode = '22023';
+  end if;
+
+  if total_levels <= 1 then
+    update public.list_levels set points = 1000 where points is distinct from 1000;
+  else
+    update public.list_levels as level
+    set points = 1000 - round(((level.position - 1) * 900.0) / (total_levels - 1))::integer
+    where level.points is distinct from
+      (1000 - round(((level.position - 1) * 900.0) / (total_levels - 1))::integer);
+  end if;
+
+  return null;
+end;
+$;
+
+revoke all on function private.recalculate_list_points_after_rank_change() from public, anon, authenticated;
+drop trigger if exists recalculate_list_points_after_rank_change on public.list_levels;
+create trigger recalculate_list_points_after_rank_change
+after insert or delete or update of position on public.list_levels
+for each statement execute function private.recalculate_list_points_after_rank_change();
+
+-- Backfill rank points for any already-present levels.
+update public.list_levels set position = position;
 
 -- A position change also refreshes totals for players who completed that level.
 drop trigger if exists refresh_points_after_level_change on public.list_levels;
