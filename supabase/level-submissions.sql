@@ -80,6 +80,9 @@ begin
   if p_decision = 'accepted' then
     if p_position is null then raise exception 'Choose a leaderboard position before accepting.' using errcode = '22023'; end if;
     created_level_id := public.add_list_level(suggestion.level_name, suggestion.creator, suggestion.verifier, p_position, suggestion.gd_id);
+    update public.list_levels
+    set showcase_url = suggestion.verification_video_url
+    where id = created_level_id;
   end if;
 
   update public.level_submissions
