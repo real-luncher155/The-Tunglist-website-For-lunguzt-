@@ -52,6 +52,7 @@ function writeStorage(key, value) {
 
 let levels = starterLevels.slice();
 let submissions = [];
+let levelSubmissions = [];
 let toastTimer;
 
 const elements = {
@@ -66,6 +67,9 @@ const elements = {
   moderationList: document.getElementById("moderation-list"),
   submissionLevel: document.getElementById("submission-level"),
   submissionForm: document.getElementById("submission-form"),
+  levelSubmissionForm: document.getElementById("level-submission-form"),
+  myLevelSubmissions: document.getElementById("my-level-submissions"),
+  levelModerationList: document.getElementById("level-moderation-list"),
   mySubmissions: document.getElementById("my-submissions"),
   addLevelDialog: document.getElementById("add-level-dialog"),
   addLevelForm: document.getElementById("add-level-form"),
@@ -1270,6 +1274,136 @@ function renderMySubmissions() {
   }).join("");
 }
 
+
+async function loadLevelSubmissions() {
+  if (!supabaseClient || !currentUser) {
+    levelSubmissions = [];
+    renderMyLevelSubmissions();
+    renderLevelModeration();
+    return;
+  }
+  const result = await supabaseClient.from("level_submissions")
+    .select("id, user_id, gd_id, level_name, creator, verifier, verification_video_url, status, review_note, reviewed_by, reviewed_at, created_at, player:profiles!level_submissions_user_id_fkey(username, display_name)")
+    .order("created_at", { ascending: false });
+  if (result.error) {
+    console.error("Could not load level suggestions:", result.error);
+    levelSubmissions = [];
+    showToast("Could not load level suggestions. Please refresh the page.");
+  } else levelSubmissions = result.data || [];
+  renderMyLevelSubmissions();
+  renderLevelModeration();
+}
+
+function renderMyLevelSubmissions() {
+  if (!elements.myLevelSubmissions) return;
+  if (!currentUser) {
+    elements.myLevelSubmissions.innerHTML = '<div class="empty-state">Sign in to suggest a level and track its review status.</div>';
+    return;
+  }
+  const mine = levelSubmissions.filter(function (item) { return item.user_id === currentUser.id; });
+  if (!mine.length) {
+    elements.myLevelSubmissions.innerHTML = '<div class="empty-state">You have not suggested any levels yet.</div>';
+    return;
+  }
+  const labels = { pending: "Pending review", accepted: "Accepted", rejected: "Rejected" };
+  elements.myLevelSubmissions.innerHTML = mine.map(function (item) {
+    const videoUrl = safeHttpsUrl(item.verification_video_url);
+    const videoLink = videoUrl
+      ? '<a class="video-link" href="' + escapeHtml(videoUrl) + '" target="_blank" rel="noopener noreferrer">Open verification video ↗</a>'
+      : "";
+    const note = item.status === "rejected" && item.review_note
+      ? '<p class="review-notes">Reason: ' + escapeHtml(item.review_note) + '</p>' : "";
+    return '<article class="my-run-row"><div><b>' + escapeHtml(item.level_name) + '</b>' +
+      '<span class="run-date">GD ID ' + escapeHtml(item.gd_id) + ' · ' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</span>' +
+      '<span class="run-date">Creator: ' + escapeHtml(item.creator) + ' · Verifier: ' + escapeHtml(item.verifier) + '</span>' +
+      videoLink + note + '</div><div class="my-run-actions"><span class="run-status status-' +
+      escapeHtml(item.status) + '">' + escapeHtml(labels[item.status] || item.status) + '</span></div></article>';
+  }).join("");
+}
+
+function renderLevelModeration() {
+  if (!elements.levelModerationList) return;
+  if (!canModerate()) {
+    elements.levelModerationList.innerHTML = '<div class="empty-state">Moderator or administrator access is required to review level suggestions.</div>';
+    return;
+  }
+  const pending = levelSubmissions.filter(function (item) { return item.status === "pending"; });
+  const count = document.getElementById("level-submission-pending-count");
+  if (count) count.textContent = String(pending.length);
+  if (!pending.length) {
+    elements.levelModerationList.innerHTML = '<div class="empty-state">No pending level suggestions. You are all caught up ✳</div>';
+    return;
+  }
+  elements.levelModerationList.innerHTML = pending.map(function (item) {
+    const url = safeHttpsUrl(item.verification_video_url);
+    const videoLink = url
+      ? '<a class="video-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open verification video ↗</a>'
+      : '<span class="review-meta">Invalid verification video URL.</span>';
+    const player = Array.isArray(item.player) ? item.player[0] : item.player;
+    const playerName = player && (player.display_name || player.username)
+      ? (player.display_name || player.username) + ' (@' + player.username + ')'
+      : 'Player ' + String(item.user_id).slice(0, 8);
+    const options = Array.from({ length: levels.length + 1 }, function (_, index) {
+      const pos = index + 1;
+      return '<option value="' + pos + '"' + (pos === levels.length + 1 ? ' selected' : '') +
+        '>#' + pos + (pos === levels.length + 1 ? ' — Bottom' : '') + '</option>';
+    }).join("");
+    return '<article class="review-card level-submission-review-card" data-level-submission-card="' + escapeHtml(item.id) + '">' +
+      '<div class="level-submission-review-details"><h3>' + escapeHtml(item.level_name) +
+      ' <span class="level-subtitle">NEW LEVEL SUGGESTION</span></h3>' +
+      '<div class="review-meta">Submitted by: <b>' + escapeHtml(playerName) + '</b><br>' +
+      'Geometry Dash ID: <b>' + escapeHtml(item.gd_id) + '</b><br>Creator: <b>' + escapeHtml(item.creator) +
+      '</b><br>Verifier: <b>' + escapeHtml(item.verifier) + '</b><br>Submitted: ' +
+      escapeHtml(new Date(item.created_at).toLocaleString()) + '</div>' + videoLink + '</div>' +
+      '<div class="level-review-actions"><label class="level-review-position-wrap"><span class="field-label">CHOOSE PLACEMENT</span>' +
+      '<select class="text-input level-review-position" data-level-review-position="' + escapeHtml(item.id) + '">' + options + '</select></label>' +
+      '<button class="accept-button" type="button" data-level-submission-action="accepted" data-level-submission-id="' + escapeHtml(item.id) + '">✓ Accept & place</button>' +
+      '<button class="reject-button" type="button" data-level-submission-action="rejected" data-level-submission-id="' + escapeHtml(item.id) + '">✕ Reject</button></div></article>';
+  }).join("");
+}
+
+async function reviewLevelSuggestion(id, decision, button) {
+  if (!supabaseClient || !currentUser || !canModerate()) {
+    showToast("Only moderators and administrators can review level suggestions.");
+    return;
+  }
+  const suggestion = levelSubmissions.find(function (item) { return item.id === id && item.status === "pending"; });
+  if (!suggestion) return;
+  const card = button.closest("[data-level-submission-card]");
+  let position = null, note = "";
+  if (decision === "accepted") {
+    const select = card && card.querySelector("[data-level-review-position]");
+    position = select ? Number(select.value) : NaN;
+    if (!Number.isInteger(position) || position < 1 || position > levels.length + 1) {
+      showToast("Choose a valid leaderboard placement before accepting.");
+      return;
+    }
+  } else if (decision === "rejected") {
+    const reason = window.prompt("Why is this level suggestion being rejected? (Optional)");
+    if (reason === null) return;
+    note = reason.trim();
+  } else return;
+  if (card) card.querySelectorAll("button, select").forEach(function (control) { control.disabled = true; });
+  try {
+    const result = await supabaseClient.rpc("review_level_submission", {
+      p_submission_id: id, p_decision: decision, p_position: position, p_review_note: note || null
+    });
+    if (result.error) throw result.error;
+    if (decision === "accepted") {
+      await loadLevels();
+      await loadPlayerStats();
+    }
+    await loadLevelSubmissions();
+    showToast(decision === "accepted"
+      ? 'Added "' + suggestion.level_name + '" to the Tunglist at #' + position + '.'
+      : 'Rejected the level suggestion for "' + suggestion.level_name + '".');
+  } catch (error) {
+    console.error("Could not review level suggestion:", error);
+    showToast(error.message || "Could not review this level suggestion.");
+    if (card && card.isConnected) card.querySelectorAll("button, select").forEach(function (control) { control.disabled = false; });
+  }
+}
+
 function renderModeration() {
   if (!canModerate()) {
     elements.moderationList.innerHTML = '<div class="empty-state">Moderator access is required to view the review queue.</div>';
@@ -1304,6 +1438,8 @@ function refreshUI() {
   renderSubmissionOptions();
   renderModeration();
   renderMySubmissions();
+  renderMyLevelSubmissions();
+  renderLevelModeration();
   renderStats();
   renderStaff();
 }
@@ -1579,6 +1715,52 @@ elements.submissionForm.addEventListener("submit", async function (event) {
   }
 });
 
+elements.levelSubmissionForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!supabaseClient || !currentUser || !currentProfile) {
+    showToast("Please sign in before suggesting a level.");
+    openAuthDialog();
+    return;
+  }
+  if (isCurrentUserBanned()) { showToast("Your account is banned from The Tunglist."); return; }
+  if (isCurrentUserTimedOut()) { showToast("Your timeout is active. You cannot submit level suggestions yet."); return; }
+
+  const data = new FormData(elements.levelSubmissionForm);
+  const gdId = String(data.get("gdId") || "").trim();
+  const levelName = String(data.get("levelName") || "").trim();
+  const creator = String(data.get("creator") || "").trim();
+  const verifier = String(data.get("verifier") || "").trim();
+  const videoUrl = safeHttpsUrl(String(data.get("verificationVideoUrl") || "").trim());
+  if (!/^[0-9]{1,20}$/.test(gdId)) { showToast("Geometry Dash level ID must contain 1 to 20 digits."); return; }
+  if (!levelName || levelName.length > 80 || !creator || creator.length > 50 || !verifier || verifier.length > 50) {
+    showToast("Please complete the level name, creator and verifier within their length limits.");
+    return;
+  }
+  if (!videoUrl || videoUrl.length > 500) { showToast("Please provide a valid HTTPS verification video link (up to 500 characters)."); return; }
+  if (levels.some(function (level) { return String(level.gd_id || "") === gdId; })) {
+    showToast("That Geometry Dash level is already on the Tunglist.");
+    return;
+  }
+  const button = elements.levelSubmissionForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const result = await supabaseClient.from("level_submissions").insert({
+      gd_id: gdId, level_name: levelName, creator: creator, verifier: verifier, verification_video_url: videoUrl
+    });
+    if (result.error) throw result.error;
+    elements.levelSubmissionForm.reset();
+    await loadLevelSubmissions();
+    showToast("Your level suggestion was submitted for moderator review.");
+  } catch (error) {
+    console.error("Level suggestion failed:", error);
+    showToast(error && error.code === "23505"
+      ? "A suggestion with that Geometry Dash ID is already waiting for review."
+      : (error.message || "Could not submit the level suggestion. Please try again."));
+  } finally {
+    button.disabled = isCurrentUserBanned() || isCurrentUserTimedOut();
+  }
+});
+
 async function deleteRunSubmission(button) {
   const submissionId = button.dataset.deleteSubmission;
   if (!submissionId || !currentUser || (!canModerate() && !submissions.some(function (item) { return item.id === submissionId && item.user_id === currentUser.id; }))) return;
@@ -1597,6 +1779,12 @@ async function deleteRunSubmission(button) {
     button.disabled = false;
   }
 }
+
+elements.levelModerationList.addEventListener("click", function (event) {
+  const button = event.target.closest("[data-level-submission-action]");
+  if (!button) return;
+  reviewLevelSuggestion(button.dataset.levelSubmissionId, button.dataset.levelSubmissionAction, button);
+});
 
 elements.mySubmissions.addEventListener("click", function (event) {
   const button = event.target.closest("[data-delete-submission]");
@@ -1868,10 +2056,15 @@ function updateAccountRestrictionNotice() {
     const submitButton = elements.submissionForm.querySelector('button[type="submit"]');
     if (submitButton) submitButton.disabled = isCurrentUserBanned() || isCurrentUserTimedOut();
   }
+  if (elements.levelSubmissionForm) {
+    const submitButton = elements.levelSubmissionForm.querySelector('button[type="submit"]');
+    if (submitButton) submitButton.disabled = isCurrentUserBanned() || isCurrentUserTimedOut();
+  }
 }
 
 async function syncAccountState(user) {
   currentUser = user;
+  levelSubmissions = [];
   currentProfile = null;
   currentSanction = null;
   if (currentUser) {
@@ -1884,12 +2077,15 @@ async function syncAccountState(user) {
   if (currentUser) renderAccountDetails();
   const submitAccountName = document.getElementById("submission-account-name");
   if (submitAccountName) submitAccountName.textContent = currentProfile ? "@" + currentProfile.username : "Sign in to submit a run";
+  const levelSubmitAccountName = document.getElementById("level-submission-account-name");
+  if (levelSubmitAccountName) levelSubmitAccountName.textContent = currentProfile ? "@" + currentProfile.username : "Sign in to suggest a level";
   syncRoleVisibility();
   await loadLevels();
   await loadStaffProfiles();
   await loadStaffManagerProfiles();
   await loadPlayerManagementProfiles();
   await loadRunSubmissions();
+  await loadLevelSubmissions();
   await loadPlayerStats();
 }
 
